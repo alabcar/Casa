@@ -667,7 +667,7 @@ function build(){
 
   /* ---- mobiliario ---- */
   // alfombra
-  furn.box(1.55,4.1,0.002,0.012,2.85,5.0,C.rug);
+  furn.box(1.0,3.95,0.002,0.012,2.65,4.98,C.rug);
   // mesa de comedor y sillas
   furn.box(4.0,5.8,0.72,0.76,0.95,1.9,C.tableTop);
   [[4.08,1.0],[5.72,1.0],[4.08,1.84],[5.72,1.84]].forEach(([x,z])=>furn.box(x-0.03,x+0.03,0,0.72,z-0.03,z+0.03,C.tableTop));
@@ -675,15 +675,29 @@ function build(){
   [0,1,2].forEach(i=>{ const x=4.18+i*0.6; chair(x,0.45); chair(x,1.98); furn.box(x,x+0.42,0.48,0.9,0.45,0.49,C.chair); furn.box(x,x+0.42,0.48,0.9,2.39,2.43,C.chair); });
   chair(3.5,1.22); chair(5.88,1.22);
   furn.box(3.5,3.54,0.48,0.9,1.22,1.64,C.chair); furn.box(6.26,6.3,0.48,0.9,1.22,1.64,C.chair);
-  // sofá de 3 plazas
-  furn.box(3.05,4.0,0.0,0.45,3.15,5.0,C.sofa);
-  furn.box(3.75,4.0,0.45,0.85,3.15,5.0,C.sofa);
-  furn.box(3.05,4.0,0.45,0.62,3.15,3.3,C.sofa); furn.box(3.05,4.0,0.45,0.62,4.85,5.0,C.sofa);
-  // mesa baja
-  furn.box(2.0,2.6,0.36,0.4,3.6,4.5,C.tableTop); furn.box(2.05,2.09,0,0.36,3.65,3.69,C.tableTop); furn.box(2.51,2.55,0,0.36,4.41,4.45,C.tableTop);
-  // mueble de TV y televisor
-  furn.box(0.16,0.56,0,0.5,3.0,4.6,C.wood);
-  furn.box(0.2,0.26,0.75,1.45,3.4,4.2,C.tv);
+  // sofá de 3 plazas con chaiselongue (gris claro, patas negras finas), mirando al televisor (oeste)
+  { const GR=K("#b4b3af","#d6d3cc"), CU=K("#e9e6df","#e0ddd7"), LG=K("#1f1f21","#8f8b84"), MINT=K("#a9d8c8","#d6d3cc");
+    const z0=2.70, zA=z0+0.12, zS=zA+1.28, z1=4.98, xB=4.0, xF=3.05, xC=2.45;
+    // patas
+    [[xF+0.05,z0+0.05],[xB-0.05,z0+0.05],[xB-0.05,z1-0.05],[xC+0.05,z1-0.05],[xC+0.05,zS+0.05],[xF+0.05,zS+0.05]].forEach(([x,z])=>furn.box(x-0.02,x+0.02,0,0.13,z-0.02,z+0.02,LG));
+    furn.box(xF,xB,0.13,0.42,z0,zS,GR);            // base cuerpo
+    furn.box(xC,xB,0.13,0.42,zS,z1,GR);            // base chaise
+    furn.box(xB-0.2,xB,0.42,0.86,z0,z1,GR);        // respaldo
+    furn.box(xF,xB-0.2,0.42,0.62,z0,zA,GR);        // brazo norte
+    furn.box(xF,xB-0.2,0.42,0.50,zA,zS,CU); furn.box(xC,xB-0.2,0.42,0.50,zS,z1,CU); // cojines de asiento
+    furn.box(xF+0.2,xB-0.2,0.5,0.55,zA+0.64,zA+0.645,K("#d0cdc6"));
+    furn.box(xB-0.32,xB-0.2,0.5,0.8,zS-0.45,zS-0.05,MINT); furn.box(xB-0.32,xB-0.2,0.5,0.76,zA+0.05,zA+0.45,K("#c9a9a0","#d6d3cc"));
+  }
+  // mesa baja (tipo FJÄLLBO: 90 × 46, estructura negra, tapa de madera y balda)
+  { const LG=K("#1f1f21","#8f8b84"); furn.box(1.45,1.91,0.43,0.46,3.3,4.2,C.tableTop); furn.box(1.45,1.91,0.14,0.16,3.3,4.2,LG);
+    [[1.46,3.31],[1.9,3.31],[1.46,4.19],[1.9,4.19]].forEach(([x,z])=>furn.box(x-0.015,x+0.015,0,0.43,z-0.015,z+0.015,LG)); }
+  // mueble de TV bajo (tipo FJÄLLBO 136 × 36 × 54, metal negro con rejilla y tapa de madera) y televisor de 65" (145 × 84 cm)
+  { const LG=K("#1f1f21","#8f8b84"), MESH=K("#34363a","#bdb8b0");
+    furn.box(0.24,0.60,0.04,0.51,3.12,4.48,LG); furn.box(0.24,0.60,0.51,0.54,3.12,4.48,C.wood);
+    [3.12,3.57,4.03].forEach(z=>furn.box(0.235,0.245,0.09,0.47,z+0.02,z+0.43,MESH));
+    furn.box(0.24,0.60,0,0.04,3.14,3.20,LG); furn.box(0.24,0.60,0,0.04,4.40,4.46,LG);
+    furn.box(0.31,0.43,0.54,0.58,3.6,4.0,LG);                 // peana del televisor
+    furn.box(0.34,0.39,0.60,1.45,3.075,4.525,C.tv); }
   // aparador
   furn.box(1.0,2.7,0,0.85,0.13,0.55,C.wood);
 
