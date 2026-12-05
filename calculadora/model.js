@@ -29,10 +29,10 @@ function irpfAhorro(ganancia) {
 }
 
 var DEFAULTS = {
-  precio: 400000,
-  obras: 50000,
+  precio: 395000,
+  obras: 75000,
   obrasAntes: 30000,
-  venta: 370000,
+  venta: 395000,
   ahorros: 100000,
   padres: 100000,
   hipoteca: 'muface',
@@ -50,10 +50,13 @@ var DEFAULTS = {
   colchonMin: 30000,
   ingresos: 5833,
   titularidad: 75,
+  hipotecaMax: true,
+  hipotecaPedida: null,
+  efectivoJulia: 0,
   valorAdquisicion: 250000,
   ltv: 80,
   tasacion: 0,
-  amortPct: 100,
+  amortPct: 54,
   colchonObjetivo: null,
   repartoHip: 50,
   m2: 285,
@@ -74,10 +77,16 @@ function calcular(p) {
   r.disponible = p.ahorros + p.padres;
   r.baseTasacion = p.tasacion > 0 ? Math.min(p.precio, p.tasacion) : p.precio;
   r.maxHipoteca = r.baseTasacion * (p.ltv / 100);
-  var falta = r.pagarAhora - r.disponible;
-  r.hipotecaAlComprar = Math.max(0, Math.min(falta, r.maxHipoteca));
-  r.faltaEntrada = Math.max(0, falta - r.maxHipoteca);
-  r.sobraPrestamo = Math.max(0, -falta);
+  var falta = r.pagarAhora - r.disponible - (p.efectivoJulia || 0);
+  var auto = Math.max(0, Math.min(falta, r.maxHipoteca));
+  var pedida = auto;
+  if (p.hipotecaMax) { pedida = r.maxHipoteca; }
+  else if (p.hipotecaPedida !== null && p.hipotecaPedida !== undefined) { pedida = Math.min(Math.max(0, p.hipotecaPedida), r.maxHipoteca); }
+  r.hipotecaAlComprar = pedida;
+  r.hipotecaAutomatica = auto; /* lo estrictamente necesario */
+  r.hipotecaDeMas = Math.max(0, pedida - Math.max(0, falta)); /* hipoteca por encima de lo necesario: queda como efectivo */
+  r.faltaEntrada = Math.max(0, falta - pedida);
+  r.sobraPrestamo = Math.max(0, pedida - falta);
   r.tasacionMinima = r.hipotecaAlComprar / (p.ltv / 100);
   r.precioM2 = p.m2 > 0 ? p.precio / p.m2 : 0;
   r.liquidoTrasCompra = p.ahorrosTotales - p.ahorros - r.faltaEntrada + r.sobraPrestamo;
@@ -100,15 +109,31 @@ function calcular(p) {
   r.faltaTrasVender = Math.max(0, -r.caja);
   r.liquidoFinal = r.liquidoTrasCompra + (r.caja - r.amortizacion);
 
-  /* Aportaciones (hipoteca final repartida según repartoHip % de Julia) */
-  r.aportTu = (r.pagarAhora - r.hipotecaAlComprar) + r.obrasDespues + r.amortizacion;
-  r.aportTotal = r.totalCompra + p.obras;
-  r.aportTuPct = r.aportTotal > 0 ? (r.aportTu + r.hipotecaFinal * (1 - p.repartoHip / 100)) / r.aportTotal : 0;
+  /* Aportaciones a la compra (sin obras). Julia: su efectivo + su parte de la hipoteca final. Tú: el resto,
+     que incluye tu efectivo, lo que amortizas y tu parte de la hipoteca final. */
+  var rep = (p.repartoHip || 0) / 100;
+  r.juliaAporta = (p.efectivoJulia || 0) + rep * r.hipotecaFinal;
+  r.aportTotal = r.totalCompra;
+  r.aportTu = r.aportTotal - r.juliaAporta;
+  r.aportTuPct = r.aportTotal > 0 ? r.aportTu / r.aportTotal : 0;
+  r.juliaPct = 1 - r.aportTuPct;
+  r.juliaPctEscritura = 1 - p.titularidad / 100;
+  r.juliaDebida = r.juliaPctEscritura * r.aportTotal; /* lo que debería aportar para tener su porcentaje */
+  r.regalo = r.juliaDebida - r.juliaAporta; /* >0: le regalas tú; <0: te regala ella */
+  /* Amortización que cuadra aportación y escritura con el reparto de hipoteca elegido */
+  r.amortCuadrar = rep > 0 ? Math.max(0, r.hipotecaAlComprar - (r.juliaDebida - (p.efectivoJulia || 0)) / rep) : null;
+  r.amortCuadrarPosible = r.amortCuadrar !== null && r.amortCuadrar <= Math.max(0, Math.min(r.caja, r.hipotecaAlComprar)) + 1;
+
+  /* Obras: se reparten por escrito aparte, a prorrata de la titularidad */
+  r.obrasJulia = p.obras * r.juliaPctEscritura;
+  r.obrasTuyas = p.obras - r.obrasJulia;
 
   /* Cuotas */
   r.cuotaAlComprar = pmt(r.hipotecaAlComprar, p.tipo, p.plazo);
   r.cuotaMientrasVendeis = r.cuotaAlComprar + p.cuotaActual;
   r.cuotaFinal = pmt(r.hipotecaFinal, p.tipo, p.plazo);
+  r.cuotaJulia = r.cuotaFinal * rep;
+  r.cuotaTu = r.cuotaFinal - r.cuotaJulia;
 
   /* Comisión por amortizar */
   if (p.hipoteca === 'muface') {
@@ -127,6 +152,11 @@ function calcular(p) {
   r.sinReinvertir = Math.max(0, r.importeObtenido - r.parteTuya);
   r.plusvalia = p.venta - r.honorariosVenta - p.otrosVenta - p.valorAdquisicion;
   r.irpfSinExencion = irpfAhorro(r.plusvalia);
+  /* Art. 38: la ganancia exenta es proporcional a lo reinvertido; tributa la parte no reinvertida */
+  r.proporcionSinReinvertir = r.importeObtenido > 0 ? Math.min(1, r.sinReinvertir / r.importeObtenido) : 0;
+  r.gananciaSujeta = Math.max(0, r.plusvalia) * r.proporcionSinReinvertir;
+  r.irpfNoReinvertido = irpfAhorro(r.gananciaSujeta);
+  r.juliaMaxReinvertir = Math.max(0, 1 - r.titularidadMinima); /* % máximo de Julia sin pagar IRPF */
 
   /* Ratios */
   r.ratioMientrasVendeis = p.ingresos > 0 ? r.cuotaMientrasVendeis / p.ingresos : 0;
@@ -135,6 +165,13 @@ function calcular(p) {
   return r;
 }
 
+/* IRPF de lo no reinvertido según el porcentaje (0-100) que tenga Julia */
+function costeJulia(p, juliaPct) {
+  var q = Object.assign({}, p, { titularidad: 100 - juliaPct });
+  var r = calcular(q);
+  return { juliaPct: juliaPct, sinReinvertir: r.sinReinvertir, irpf: r.irpfNoReinvertido };
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { pmt: pmt, irpfAhorro: irpfAhorro, calcular: calcular, DEFAULTS: DEFAULTS };
+  module.exports = { pmt: pmt, irpfAhorro: irpfAhorro, calcular: calcular, costeJulia: costeJulia, DEFAULTS: DEFAULTS };
 }
