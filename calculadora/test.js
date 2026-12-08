@@ -121,11 +121,55 @@ const vt = calcular(Object.assign({}, DEF, { tasacion: 360000 }));
 ex(vt.maxHipoteca, 288000, 0.5, 'Tasación 360.000: hipoteca máxima:');
 ex(vt.faltaEntrada, ahora - 175000 - 288000, 0.5, 'Falta de entrada:');
 ex(vt.liquidoTrasCompra, 25000 - vt.faltaEntrada, 0.5, 'Sale de tu colchón:');
-// Sin reparto de hipoteca no hay amortización que cuadre: vuelve al porcentaje
+// Sin reparto de hipoteca no hay amortización que cuadre: amortiza todo salvo tu colchón (antes saltaba al 54 % sin avisar)
 const vr = calcular(Object.assign({}, DEF, { repartoHip: 0, amortPct: 100 }));
-if (vr.amortModo !== 'pct') { ok = false; console.log('FALLA modo sin reparto', vr.amortModo); }
+if (vr.amortModo !== 'colchon') { ok = false; console.log('FALLA modo sin reparto', vr.amortModo); }
+ex(vr.amortizacion, vr.maxAmort, 0.5, 'Sin reparto: amortiza todo lo del piso (el sobrante de hipoteca queda en tu colchón):');
 // Con un efectivo objetivo y la casilla desmarcada manda el objetivo
 const vo = calcular(Object.assign({}, DEF, { amortCuadra: false, colchonObjetivo: 100000 }));
 ex(vo.liquidoFinal, 100000, 0.5, 'Tu efectivo objetivo 100.000:');
+
+// --- Compro yo solo ---
+const { opcionesSolo } = require('./model.js');
+const S = Object.assign({}, DEF, { comprador: 'solo', hipotecaMax: false, hipotecaPedida: null });
+const s75 = calcular(S);
+ex(s75.titularidad, 100, 0, 'Solo: titularidad 100 %:');
+ex(s75.hipotecaAlComprar, ahora - 175000, 0.5, 'Solo: hipoteca = la necesaria (pones 75.000):');
+ex(s75.ratioMientrasVendeis * 100, (pmt(ahora - 175000, 2.6, 30) + 350) / 3500 * 100, 0.01, 'Solo: % sobre tus 3.500 €:');
+if (s75.amortModo !== 'colchon') { ok = false; console.log('FALLA modo solo', s75.amortModo); }
+ex(s75.liquidoFinal, 25000, 0.5, 'Solo: amortizas todo salvo tu colchón:');
+ex(s75.hipotecaFinal, compra + 75000 - 75000 - 322951.25, 1, 'Solo: hipoteca final = compra + obras - lo tuyo - neto del piso:');
+ex(s75.colchonJulia, 25000, 0.5, 'Solo: Julia no pone nada:');
+const sJ = calcular(Object.assign({}, S, { efectivoJulia: 20000, titularidad: 60, repartoHip: 50 }));
+ex(sJ.efectivoJulia + sJ.repartoHip, 0, 0, 'Solo: ignora el efectivo y la hipoteca de Julia del otro modo:');
+if (!s75.reinvierteTodo) { ok = false; console.log('FALLA solo reinversión'); }
+const f1 = pmt(1, 2.6, 30);
+ex(s75.hipMax35, (0.35 * 3500 - 350) / f1, 1, 'Solo: hipoteca máxima al 35 % contando la actual:');
+// Opciones A-D
+const o = opcionesSolo(S);
+ex(o.A.hipotecaAlComprar, ahora - 200000, 0.5, 'A: pones 100.000, obras antes:');
+ex(o.B.hipotecaAlComprar, compra - 200000, 0.5, 'B: obras después:');
+ex(o.C.hipotecaAlComprar, compra - (100000 - 56000 - 600) - 100000, 0.5, 'C: cancelas la actual (con 600 de gastos):');
+ex(o.C.cuotaMientrasVendeis, pmt(o.C.hipotecaAlComprar, 2.6, 30), 0.01, 'C: sin cuota de la hipoteca actual:');
+ex(o.D.hipotecaAlComprar, compra + 75000 - 75000 - 322951.25, 1, 'D: vendes antes (incluye todas las obras):');
+ex(o.A.hipotecaFinal, o.B.hipotecaFinal, 0.5, 'A y B acaban igual:');
+ex(o.C.hipotecaFinal - o.A.hipotecaFinal, 600, 0.5, 'C acaba igual salvo el coste de cancelar:');
+// Cancelar la hipoteca actual comprando los dos: sube el importe a reinvertir
+const cc = calcular(Object.assign({}, DEF, { cancelarActual: true }));
+ex(cc.importeObtenido, 395000 - 11948.75 - 4100, 0.5, 'Cancelar ya: importe a reinvertir sin restar hipoteca:');
+if (cc.reinvierteTodo) { ok = false; console.log('FALLA: con 75 % y cancelando debería no cubrir'); }
+ex(cc.cuotaMientrasVendeis, cc.cuotaAlComprar, 0.01, 'Cancelar ya: sin cuota actual mientras vendes:');
+ex(cc.liquidoTrasCompra, v.liquidoTrasCompra - 56600, 0.5, 'Cancelar ya: sale de tu colchón:');
+// Fallos que encontró Gemini
+ex(pmt(100000, 2.6, 0), 0, 0, 'Plazo 0 no da infinito:');
+const tb = calcular(Object.assign({}, DEF, { tasacion: 260000 }));
+if (!tb.hipotecaPequenaParaJulia || tb.amortCuadrarPosible) { ok = false; console.log('FALLA hipoteca pequeña para Julia', tb.amortCuadrar); }
+if (!(tb.regalo > 100)) { ok = false; console.log('FALLA: con hipoteca pequeña debería haber donación', tb.regalo); }
+const alto = calcular(Object.assign({}, DEF, { precio: 340000, venta: 500000 }));
+if (!alto.ni100Cubre) { ok = false; console.log('FALLA ni100Cubre'); }
+// Pacto: deuda inicial de Julia = su parte final, y su cuota puente = su cuota final
+ex(v.deudaJuliaInicial, 0.25 * compra, 0.5, 'Pacto: Julia asume desde el principio el 25 % del coste:');
+ex(v.cuotaPuenteJulia, v.cuotaJulia, 0.5, 'Pacto: su cuota mientras vendéis = su cuota final:');
+ex(v.colchonJuliaSiPagaObras, 25000 - 18750, 0.5, 'Colchón de Julia si te devuelve sus obras:');
 console.log(ok ? 'TODO OK' : 'HAY FALLOS');
 process.exit(ok ? 0 : 1);
