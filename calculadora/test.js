@@ -1,6 +1,7 @@
 const { calcular, DEFAULTS: DEF, pmt, irpfAhorro, costeJulia } = require('./model.js');
-// Los tests antiguos parten de los valores previos: hipoteca automática y datos de entonces
-const DEFAULTS = Object.assign({}, DEF, { hipotecaMax: false, amortPct: 100, precio: 400000, obras: 50000, venta: 370000 });
+// Los tests antiguos parten de los valores previos: hipoteca automática, amortización por porcentaje,
+// una sola bolsa de ahorros de 145.000 con 100.000 puestos y los datos de entonces
+const DEFAULTS = Object.assign({}, DEF, { hipotecaMax: false, amortCuadra: false, amortPct: 100, precio: 400000, obras: 50000, venta: 370000, ahorros: 100000, ahorrosTotales: 145000 });
 const base = Object.assign({}, DEFAULTS, { obrasAntes: 0, otrosVenta: 3000 });
 function caso(precio, obras, extra) {
   const r = calcular(Object.assign({}, base, { precio, obras }, extra || {}));
@@ -56,7 +57,7 @@ ex(c2.liquidoFinal, 227800, 5, 'Colchón inalcanzable queda en el máximo:');
 if (c2.colchonObjetivoAlcanzable) { ok = false; console.log('FALLA alcanzable'); }
 
 // --- Reparto con Julia, hipoteca máxima, IRPF proporcional (valores acordados) ---
-const A = Object.assign({}, DEF, { precio: 395000, venta: 395000, obras: 75000, obrasAntes: 30000, titularidad: 75, hipotecaMax: true, efectivoJulia: 0, repartoHip: 50, amortPct: 0 });
+const A = Object.assign({}, DEF, { precio: 395000, venta: 395000, obras: 75000, obrasAntes: 30000, titularidad: 75, hipotecaMax: true, efectivoJulia: 0, repartoHip: 50, amortCuadra: false, amortPct: 0 });
 const a0 = calcular(A);
 ex(a0.hipotecaAlComprar, 316000, 1, 'Hipoteca máxima (80 % de 395.000):');
 ex(a0.hipotecaDeMas, 316000 - a0.hipotecaAutomatica, 1, 'Hipoteca de más = máximo menos la necesaria:');
@@ -88,5 +89,43 @@ const man = calcular(Object.assign({}, A, { hipotecaMax: false, hipotecaPedida: 
 ex(man.hipotecaAlComprar, 300000, 1, 'Hipoteca pedida a mano:');
 const tope = calcular(Object.assign({}, A, { hipotecaMax: false, hipotecaPedida: 500000 }));
 ex(tope.hipotecaAlComprar, 316000, 1, 'La pedida no pasa del máximo del banco:');
+
+// --- Ahorros separados y amortización que cuadra (valores acordados: tú pones 75.000 de 100.000, Julia 0 de 25.000) ---
+const v = calcular(DEF);
+const compra = 395000 + 35550 + 395000 * 0.015 * 1.21 + 2800; // 440.519,25
+const ahora = compra + 30000;
+ex(v.disponible, 175000, 0.5, 'Efectivo que entra (75.000 + 100.000 de tus padres):');
+ex(v.hipotecaNecesaria, ahora - 175000, 0.5, 'Hipoteca necesaria:');
+ex(v.sobraPrestamo, 316000 - (ahora - 175000), 0.5, 'Sobra de la hipoteca máxima:');
+ex(v.liquidoTrasCompra, 25000 + v.sobraPrestamo, 0.5, 'Tu colchón tras la compra (25.000 + sobrante):');
+ex(v.colchonJulia, 25000, 0.5, 'Colchón de Julia:');
+ex(v.tasacionMinima, (ahora - 175000) / 0.8, 0.5, 'Tasación mínima para que llegue la entrada:');
+if (v.amortModo !== 'cuadra') { ok = false; console.log('FALLA modo por defecto', v.amortModo); }
+ex(v.amortizacion, 316000 - 2 * 0.25 * compra, 0.5, 'Amortización aplicada = la que cuadra:');
+ex(v.regalo, 0, 0.5, 'Sin donación con los valores acordados:');
+ex(v.juliaPct * 100, 25, 0.001, 'Julia aporta el 25 %:');
+ex(v.liquidoFinal, v.liquidoTrasCompra + v.caja - v.amortizacion, 0.5, 'Tu colchón final:');
+// El fallo de antes: con un 54 % fijo, vender por 425.000 creaba una donación de unos 8.000
+const v425 = calcular(Object.assign({}, DEF, { venta: 425000 }));
+ex(v425.regalo, 0, 0.5, 'Venta 425.000: sigue sin donación:');
+ex(v425.irpfNoReinvertido, 1921, 2, 'Venta 425.000 con 75/25: IRPF de lo no reinvertido:');
+ex(v425.titularidadMinima * 100, 79.9, 0.1, 'Venta 425.000: titularidad mínima:');
+// Julia pone 25.000
+const vj = calcular(Object.assign({}, DEF, { efectivoJulia: 25000 }));
+ex(vj.colchonJulia, 0, 0.5, 'Julia pone 25.000: su colchón queda a 0:');
+ex(vj.liquidoTrasCompra, v.liquidoTrasCompra + 25000, 0.5, 'Su dinero queda como sobrante en tu colchón:');
+ex(vj.amortizacion, 316000 - 2 * (0.25 * compra - 25000), 0.5, 'Amortización que cuadra con 25.000 de Julia:');
+ex(vj.regalo, 0, 0.5, 'Y sin donación:');
+// Tasación baja: 360.000 -> falta entrada y sale de tu colchón
+const vt = calcular(Object.assign({}, DEF, { tasacion: 360000 }));
+ex(vt.maxHipoteca, 288000, 0.5, 'Tasación 360.000: hipoteca máxima:');
+ex(vt.faltaEntrada, ahora - 175000 - 288000, 0.5, 'Falta de entrada:');
+ex(vt.liquidoTrasCompra, 25000 - vt.faltaEntrada, 0.5, 'Sale de tu colchón:');
+// Sin reparto de hipoteca no hay amortización que cuadre: vuelve al porcentaje
+const vr = calcular(Object.assign({}, DEF, { repartoHip: 0, amortPct: 100 }));
+if (vr.amortModo !== 'pct') { ok = false; console.log('FALLA modo sin reparto', vr.amortModo); }
+// Con un efectivo objetivo y la casilla desmarcada manda el objetivo
+const vo = calcular(Object.assign({}, DEF, { amortCuadra: false, colchonObjetivo: 100000 }));
+ex(vo.liquidoFinal, 100000, 0.5, 'Tu efectivo objetivo 100.000:');
 console.log(ok ? 'TODO OK' : 'HAY FALLOS');
 process.exit(ok ? 0 : 1);

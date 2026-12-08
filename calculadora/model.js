@@ -33,7 +33,7 @@ var DEFAULTS = {
   obras: 75000,
   obrasAntes: 30000,
   venta: 395000,
-  ahorros: 100000,
+  ahorros: 75000, /* tus ahorros que pones en la compra */
   padres: 100000,
   hipoteca: 'muface',
   tipo: 2.6,
@@ -46,8 +46,9 @@ var DEFAULTS = {
   otrosVenta: 4100,
   pendiente: 56000,
   cuotaActual: 350,
-  ahorrosTotales: 145000,
-  colchonMin: 30000,
+  ahorrosTotales: 100000, /* tus ahorros totales */
+  ahorrosJulia: 25000, /* ahorros totales de Julia */
+  colchonMin: 25000, /* colchón mínimo de cada uno */
   ingresos: 5833,
   titularidad: 75,
   hipotecaMax: true,
@@ -56,6 +57,7 @@ var DEFAULTS = {
   valorAdquisicion: 250000,
   ltv: 80,
   tasacion: 0,
+  amortCuadra: true, /* amortizar lo justo para que no haya donación */
   amortPct: 54,
   colchonObjetivo: null,
   repartoHip: 50,
@@ -74,10 +76,12 @@ function calcular(p) {
   r.obrasAntes = Math.min(p.obrasAntes, p.obras);
   r.obrasDespues = p.obras - r.obrasAntes;
   r.pagarAhora = r.totalCompra + r.obrasAntes;
-  r.disponible = p.ahorros + p.padres;
+  var efJulia = p.efectivoJulia || 0;
+  r.disponible = p.ahorros + p.padres + efJulia; /* efectivo que entra: tus ahorros, tus padres y el de Julia */
   r.baseTasacion = p.tasacion > 0 ? Math.min(p.precio, p.tasacion) : p.precio;
   r.maxHipoteca = r.baseTasacion * (p.ltv / 100);
-  var falta = r.pagarAhora - r.disponible - (p.efectivoJulia || 0);
+  var falta = r.pagarAhora - r.disponible;
+  r.hipotecaNecesaria = Math.max(0, falta);
   var auto = Math.max(0, Math.min(falta, r.maxHipoteca));
   var pedida = auto;
   if (p.hipotecaMax) { pedida = r.maxHipoteca; }
@@ -87,9 +91,22 @@ function calcular(p) {
   r.hipotecaDeMas = Math.max(0, pedida - Math.max(0, falta)); /* hipoteca por encima de lo necesario: queda como efectivo */
   r.faltaEntrada = Math.max(0, falta - pedida);
   r.sobraPrestamo = Math.max(0, pedida - falta);
-  r.tasacionMinima = r.hipotecaAlComprar / (p.ltv / 100);
+  /* Tasación por debajo de la cual el 80 % no cubre lo que falta y habría que tirar de tu colchón */
+  r.tasacionMinima = r.hipotecaNecesaria / (p.ltv / 100);
   r.precioM2 = p.m2 > 0 ? p.precio / p.m2 : 0;
+  /* Colchones por persona. El tuyo: lo que no pones, menos lo que falte, más lo que sobre de hipoteca
+     (pones tú todo el efectivo y luego amortizas tú). El de Julia: lo que no pone. */
   r.liquidoTrasCompra = p.ahorrosTotales - p.ahorros - r.faltaEntrada + r.sobraPrestamo;
+  r.colchonJulia = (p.ahorrosJulia || 0) - efJulia;
+
+  /* Aportaciones a la compra (sin obras). Julia: su efectivo + su parte de la hipoteca final. Tú: el resto,
+     que incluye tu efectivo, lo que amortizas y tu parte de la hipoteca final. */
+  var rep = (p.repartoHip || 0) / 100;
+  r.aportTotal = r.totalCompra;
+  r.juliaPctEscritura = 1 - p.titularidad / 100;
+  r.juliaDebida = r.juliaPctEscritura * r.aportTotal; /* lo que debería aportar para tener su porcentaje */
+  /* Amortización que cuadra aportación y escritura con el reparto de hipoteca elegido */
+  r.amortCuadrar = rep > 0 ? Math.max(0, r.hipotecaAlComprar - (r.juliaDebida - efJulia) / rep) : null;
 
   /* Venta del piso */
   r.honorariosVenta = p.venta * (p.honorariosVenta / 100) * iva;
@@ -98,31 +115,34 @@ function calcular(p) {
   var maxAmort = Math.max(0, Math.min(r.caja, r.hipotecaAlComprar));
   r.liquidoSinAmortizar = r.liquidoTrasCompra + r.caja; /* efectivo máximo que puedes quedarte */
   r.colchonMinimoPosible = r.liquidoSinAmortizar - maxAmort; /* efectivo si amortizas todo lo posible */
+  r.maxAmort = maxAmort;
+  r.amortCuadrarPosible = r.amortCuadrar !== null && r.amortCuadrar <= maxAmort + 1;
   var objetivo = (p.colchonObjetivo !== null && p.colchonObjetivo !== undefined && p.colchonObjetivo >= 0) ? p.colchonObjetivo : null;
-  r.amortizacion = objetivo !== null
-    ? Math.max(0, Math.min(maxAmort, r.liquidoSinAmortizar - objetivo))
-    : maxAmort * (p.amortPct / 100);
+  /* Tres modos: lo justo para que no haya donación (por defecto), un efectivo objetivo o un porcentaje */
+  if (p.amortCuadra && r.amortCuadrar !== null) {
+    r.amortModo = 'cuadra';
+    r.amortizacion = Math.max(0, Math.min(maxAmort, r.amortCuadrar));
+  } else if (objetivo !== null) {
+    r.amortModo = 'objetivo';
+    r.amortizacion = Math.max(0, Math.min(maxAmort, r.liquidoSinAmortizar - objetivo));
+  } else {
+    r.amortModo = 'pct';
+    r.amortizacion = maxAmort * (p.amortPct / 100);
+  }
   r.amortPctEf = maxAmort > 0 ? (r.amortizacion / maxAmort) * 100 : 0;
-  r.colchonObjetivoAlcanzable = objetivo === null || (objetivo >= r.colchonMinimoPosible - 1 && objetivo <= r.liquidoSinAmortizar + 1);
+  r.colchonObjetivoAlcanzable = r.amortModo !== 'objetivo' || (objetivo >= r.colchonMinimoPosible - 1 && objetivo <= r.liquidoSinAmortizar + 1);
   r.hipotecaFinal = r.hipotecaAlComprar - r.amortizacion;
   r.sobraTrasVender = Math.max(0, r.caja - r.hipotecaAlComprar);
   r.faltaTrasVender = Math.max(0, -r.caja);
-  r.liquidoFinal = r.liquidoTrasCompra + (r.caja - r.amortizacion);
+  r.liquidoFinal = r.liquidoTrasCompra + (r.caja - r.amortizacion); /* tu efectivo final */
+  r.colchonTuMin = Math.min(r.liquidoTrasCompra, r.liquidoFinal); /* tu punto más bajo */
+  r.colchonTotalFinal = r.liquidoFinal + r.colchonJulia;
 
-  /* Aportaciones a la compra (sin obras). Julia: su efectivo + su parte de la hipoteca final. Tú: el resto,
-     que incluye tu efectivo, lo que amortizas y tu parte de la hipoteca final. */
-  var rep = (p.repartoHip || 0) / 100;
-  r.juliaAporta = (p.efectivoJulia || 0) + rep * r.hipotecaFinal;
-  r.aportTotal = r.totalCompra;
+  r.juliaAporta = efJulia + rep * r.hipotecaFinal;
   r.aportTu = r.aportTotal - r.juliaAporta;
   r.aportTuPct = r.aportTotal > 0 ? r.aportTu / r.aportTotal : 0;
   r.juliaPct = 1 - r.aportTuPct;
-  r.juliaPctEscritura = 1 - p.titularidad / 100;
-  r.juliaDebida = r.juliaPctEscritura * r.aportTotal; /* lo que debería aportar para tener su porcentaje */
   r.regalo = r.juliaDebida - r.juliaAporta; /* >0: le regalas tú; <0: te regala ella */
-  /* Amortización que cuadra aportación y escritura con el reparto de hipoteca elegido */
-  r.amortCuadrar = rep > 0 ? Math.max(0, r.hipotecaAlComprar - (r.juliaDebida - (p.efectivoJulia || 0)) / rep) : null;
-  r.amortCuadrarPosible = r.amortCuadrar !== null && r.amortCuadrar <= Math.max(0, Math.min(r.caja, r.hipotecaAlComprar)) + 1;
 
   /* Obras: se reparten por escrito aparte, a prorrata de la titularidad */
   r.obrasJulia = p.obras * r.juliaPctEscritura;
