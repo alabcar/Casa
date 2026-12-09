@@ -817,14 +817,19 @@ function build(){
   tfloor("g","hydGO",[[xL(-2.65),-2.65],[-3.48,-2.65],[-3.48,-0.16],[xL(-0.16),-0.16]],FY,0.4);
   tfloor("g","hydBR",[[xL(2.66),2.66],[-3.87,2.66],[-3.87,Z_S],[xL(Z_S),Z_S]],FY,0.4);
   tfloor("g","redMarble",[[-3.87,2.66],[wxFull(2.66),2.66],[wxFull(Z_S),Z_S],[-3.87,Z_S]],FY,0.8);
-  // cenefa oscura del mosaico del zaguán
+  // alfombra del mosaico del zaguán (fotos del tour): campo central de rombos azules, cenefa de greca gris entre dos filetes oscuros
+  // y una flor azul en cada esquina; fuera de la cenefa, el campo de flores en cruz
   {
-    const y=FY+0.0008, bc=K("#59636e","#c9c4bb"), zN=-0.085+0.28, zS2=2.585-0.28, xa=z=>xL(z)+0.125+0.28, xb=z=>wxFull(z)-0.125-0.28, w=0.11;
-    const Q=(p,col)=>solid.quad([p[0][0],y,p[0][1]],[p[1][0],y,p[1][1]],[p[2][0],y,p[2][1]],[p[3][0],y,p[3][1]],col,[p[0][0],5,p[0][1]]);
-    Q([[xa(zN),zN],[xb(zN),zN],[xb(zN+w),zN+w],[xa(zN+w),zN+w]],bc);
-    Q([[xa(zS2-w),zS2-w],[xb(zS2-w),zS2-w],[xb(zS2),zS2],[xa(zS2),zS2]],bc);
-    Q([[xa(zN),zN],[xa(zN)+w,zN],[xa(zS2)+w,zS2],[xa(zS2),zS2]],bc);
-    Q([[xb(zN)-w,zN],[xb(zN),zN],[xb(zS2),zS2],[xb(zS2)-w,zS2]],bc);
+    const y=FY+0.0008, I=0.28, W=0.36, T=0.64, zO1=-0.085+I, zI1=zO1+W, zO2=2.585-I, zI2=zO2-W;
+    const xo=z=>xL(z)+0.125+I, xi=z=>xo(z)+W, Xo=z=>wxFull(z)-0.125-I, Xi=z=>Xo(z)-W;
+    const Q=(tex,pts,uvf)=>{ const P=pts.map(p=>[p[0],y,p[1]]); tm("g",tex).quad(P[0],P[1],P[2],P[3],TW,[P[0][0],5,P[0][2]],pts.map(uvf)); };
+    Q("nollaC",[[xi(zI1),zI1],[Xi(zI1),zI1],[Xi(zI2),zI2],[xi(zI2),zI2]],p=>[p[0]/0.96,(p[1]-zI1+0.12)/0.96]);
+    Q("nollaB",[[xi(zO1),zO1],[Xi(zO1),zO1],[Xi(zI1),zI1],[xi(zI1),zI1]],p=>[p[0]/T,(p[1]-zO1)/W]);
+    Q("nollaB",[[xi(zI2),zI2],[Xi(zI2),zI2],[Xi(zO2),zO2],[xi(zO2),zO2]],p=>[p[0]/T,(zO2-p[1])/W]);
+    Q("nollaB",[[xo(zI1),zI1],[xi(zI1),zI1],[xi(zI2),zI2],[xo(zI2),zI2]],p=>[p[1]/T,(p[0]-xo(p[1]))/W]);
+    Q("nollaB",[[Xi(zI1),zI1],[Xo(zI1),zI1],[Xo(zI2),zI2],[Xi(zI2),zI2]],p=>[p[1]/T,(Xo(p[1])-p[0])/W]);
+    [[xo,xi,zO1,zI1],[xo,xi,zI2,zO2],[Xi,Xo,zO1,zI1],[Xi,Xo,zI2,zO2]].forEach(([fa,fb,za,zb])=>
+      Q("nollaK",[[fa(za),za],[fb(za),za],[fb(zb),zb],[fa(zb),zb]],p=>[(p[0]-fa(p[1]))/W,(p[1]-za)/W]));
   }
   // rodapié de mármol oscuro en los tabiques antiguos
   {
@@ -846,8 +851,7 @@ function build(){
       const N=Math.max(1,Math.round((xb-xa)/0.6)), sp=(xb-xa)/N, xs=[];
       for(let i=0;i<=N;i++) xs.push(xa+i*sp);
       // hueco de la escalera: las viguetas que lo cruzan apoyan en un brochal paralelo a la medianera
-      const hole=(x0,x1)=>za<-1&&x1>XS0-0.08&&x0<SG.xTop+0.02, zH=ZC+0.13;
-      if(za<-1) roofs.box(XS0-0.12,SG.xTop+0.12,H-0.21,H,ZC,zH,bc);
+      const hole=(x0,x1)=>za<-1&&x1>XS0-0.08&&x0<SG.xTop+0.02, zH=ZC+0.1;     // mueren en el muro de la escalera, sin escalón
       xs.forEach(x=>{ roofs.box(x-0.065,x+0.065,H-0.21,H,hole(x-0.06,x+0.06)?zH:z0,z1,bc); });
       for(let i=0;i<N;i++){ const x0=xs[i]+0.065, x1=xs[i+1]-0.065, zz0=hole(x0,x1)?zH:z0;
         const seg=6, y=t=>H-0.14+0.12*Math.sin(Math.PI*t);
@@ -1087,7 +1091,7 @@ function build(){
 
       /* --- zona seca nueva, bajo la escalera y delante del rincón del piano: sin agua ni desagües --- */
       const XW=-1.2, ZF=-0.55, xo=z=>wxFull(z)-0.125, T=0.12;
-      const WOOD=NEWC||K("#a8703f","#cbc6be"), WOODP=K("#94603a","#d1cdc6"), FRM=NEWC||K("#7b4b29","#c4bfb7");
+      const WOOD=NEWC||K("#f3f0ea","#e6e3de"), WOODP=K("#e7e2d9","#dcd8d1"), FRM=NEWC||K("#f6f4ef","#e6e3de");   // tabique pintado en blanco; solo la puerta es de madera
       tfloor("g","hydBath",[[XW,ZNI],[xo(ZNI),ZNI],[xo(ZF),ZF],[XW,ZF]],0.004,0.4);
       // tabique de madera hasta 2,10 m con cuarterones y vidrio hasta el techo (mate hasta 2,45 m), como un mueble de la casa
       const partW=(ax,az,bx,bz,ops)=>{
@@ -1140,13 +1144,13 @@ function build(){
       furn.box(-0.305,-0.295,2.55,H,-1.005,-0.995,BLACK); furn.sphere(-0.3,2.42,-1.0,0.15,K("#fbf8ef","#efede9"),12,8);
 
       /* --- armario bajo la escalera, abierto al recibidor, en la parte donde el techo es demasiado bajo para el baño --- */
-      { const xa=XS1+0.05, xb=XW-0.06, zf=ZC+0.1, xm2=(xa+xb)/2, OAKD=K("#a0703f","#cbc6be"), ya=SG.soff(xa)-0.03, yb=SG.soff(xb)-0.03;
+      { const xa=XS1+0.05, xb=XW-0.06, zf=ZC+0.1, xm2=(xa+xb)/2, OAKD=NEWC||K("#f3f0ea","#e6e3de"), ya=SG.soff(xa)-0.03, yb=SG.soff(xb)-0.03;
         solid.box(xa,xb,0,Math.min(ya,yb),zf-0.04,zf,OAKD,OAKD);
         const sv=solid.coll; solid.coll=null;
         [zf,zf-0.04].forEach((z,i)=>solid.quad([xa,Math.min(ya,yb),z],[xb,Math.min(ya,yb),z],[xb,yb,z],[xa,ya,z],OAKD,[(xa+xb)/2,1,z+(i?-5:5)]));
         solid.quad([xa,ya,zf-0.04],[xb,yb,zf-0.04],[xb,yb,zf],[xa,ya,zf],OAKD,[(xa+xb)/2,9,zf]);
-        [[xa+0.03,xm2-0.03],[xm2+0.03,xb-0.03]].forEach(([e0,e1])=>{ [[0.15,0.95],[1.05,Math.min(SG.soff(e0),SG.soff(e1))-0.15]].forEach(([h0,h1])=>{ if(h1-h0>0.2) solid.box(e0+0.06,e1-0.06,h0,h1,zf,zf+0.012,K("#94603a","#d1cdc6")); }); });
-        solid.box(xm2-0.004,xm2+0.004,0.05,SG.soff(xm2)-0.06,zf,zf+0.004,K("#5c3a22","#bdb8b0"));
+        [[xa+0.03,xm2-0.03],[xm2+0.03,xb-0.03]].forEach(([e0,e1])=>{ [[0.15,0.95],[1.05,Math.min(SG.soff(e0),SG.soff(e1))-0.15]].forEach(([h0,h1])=>{ if(h1-h0>0.2) solid.box(e0+0.06,e1-0.06,h0,h1,zf,zf+0.008,K("#e7e2d9","#dcd8d1")); }); });
+        solid.box(xm2-0.003,xm2+0.003,0.05,SG.soff(xm2)-0.06,zf,zf+0.004,K("#cfc9be","#bdb8b0"));
         [xm2-0.08,xm2+0.08].forEach(x=>solid.box(x-0.015,x+0.015,0.95,1.1,zf,zf+0.03,BRASS));
         solid.box(xa,xb,0,0.08,zf-0.04,zf+0.005,K("#3b3c3f","#bdb8b0"));
         solid.coll=sv; }
@@ -1607,6 +1611,51 @@ function drawNolla(g,S){
   }
   speck(g,S,r,800,v=>`rgba(60,50,40,${v*0.05})`);
 }
+/* mosaico Nolla: campo central con rombos azules de centro oscuro y puntos rojos, en tresbolillo */
+function drawNollaC(g,S){
+  const n=48, s=S/n, r=rnd(37), C=[[12,12],[36,12],[0,36],[24,36],[48,36]];
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    let c=null;
+    for(const [cx,cy] of C){ for(const [ox,oy] of [[0,0],[48,0],[-48,0],[0,48],[0,-48]]){ const a=i-cx-ox, b=j-cy-oy, m=Math.abs(a)+Math.abs(b);
+      if(m===0) c="#4d3f3b"; else if(m<=2) c="#86a4d3"; else if(m===4) c="#5c7fbd"; else if(m===5&&(a===0||b===0)) c="#5c7fbd";
+      else if(Math.abs(a)+Math.abs(b)===8&&(a===0||b===0)) c="#b24a33"; } }
+    if(!c){ const k=(r()*12)|0; c=`rgb(${238-k},${233-k},${222-k})`; }
+    g.fillStyle=c; g.fillRect(i*s,j*s,s,s);
+    g.fillStyle="rgba(150,140,125,.5)"; g.fillRect(i*s,j*s,s,1); g.fillRect(i*s,j*s,1,s);
+  }
+  speck(g,S,r,700,v=>`rgba(60,50,40,${v*0.05})`);
+}
+/* cenefa: filete oscuro, greca gris en escalera y filete oscuro (u = a lo largo, 32 teselas; v = a lo ancho, 18 teselas) */
+function drawNollaB(g,S){
+  const nu=32, nv=18, su=S/nu, sv=S/nv, r=rnd(53);
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+    const u=i%16, w=j-2; let c=null;
+    if(j===0||j===17) c="#4b3b36";
+    else if(w>=0&&w<14){
+      const line=(w>=1&&w<=2&&u<=7)||(u>=6&&u<=7&&w>=1&&w<=12)||(w>=11&&w<=12&&u>=6)||((u>=14)&&w>=1&&w<=12)||(w>=1&&w<=2&&u>=14);
+      const key=(u>=2&&u<=4&&w>=5&&w<=9)||(u>=10&&u<=12&&w>=4&&w<=8);
+      if(line) c=(u+w)%5===0?"#8f8279":"#a39589"; else if(key) c="#968a80";
+    }
+    if(!c){ const k=(r()*12)|0; c=`rgb(${238-k},${233-k},${222-k})`; }
+    g.fillStyle=c; g.fillRect(i*su,j*sv,su+0.5,sv+0.5);
+    g.fillStyle="rgba(150,140,125,.5)"; g.fillRect(i*su,j*sv,su,1); g.fillRect(i*su,j*sv,1,sv);
+  }
+  speck(g,S,r,500,v=>`rgba(60,50,40,${v*0.05})`);
+}
+/* esquina de la cenefa: filetes en los cuatro lados y flor azul en cruz */
+function drawNollaK(g,S){
+  const n=18, s=S/n, r=rnd(71), c0=8.5;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const a=i-c0, b=j-c0, aa=Math.abs(a), bb=Math.abs(b); let c=null;
+    if(i===0||j===0||i===17||j===17) c="#4b3b36";
+    else if(aa<1&&bb<1) c="#4d3f3b";
+    else if((aa<1&&bb<4.5)||(bb<1&&aa<4.5)||(aa<2&&bb<3.5&&bb>1.5)||(bb<2&&aa<3.5&&aa>1.5)) c="#5c7fbd";
+    else if(aa>2.5&&aa<3.5&&bb>2.5&&bb<3.5) c="#b24a33";
+    if(!c){ const k=(r()*12)|0; c=`rgb(${238-k},${233-k},${222-k})`; }
+    g.fillStyle=c; g.fillRect(i*s,j*s,s+0.5,s+0.5);
+    g.fillStyle="rgba(150,140,125,.5)"; g.fillRect(i*s,j*s,s,1); g.fillRect(i*s,j*s,1,s);
+  }
+}
 /* baldosa hidráulica con estrella, cuartos de círculo y orla */
 function hydStar(pal,seed){ return (g,S)=>{
   const n=2, s=S/n, r=rnd(seed||5);
@@ -1769,7 +1818,7 @@ const loc={pos:gl.getAttribLocation(prog,"aPos"),nor:gl.getAttribLocation(prog,"
 const dloc={pos:gl.getAttribLocation(dprog,"aPos"),lvp:gl.getUniformLocation(dprog,"uLVP")};
 const TEX={madera:mkTex(gl,drawWood),neutro:mkTex(gl,drawNeutral),patio:mkTex(gl,drawPatio(false)),patioMoss:mkTex(gl,drawPatio(true)),
   roof:mkTex(gl,drawRoof), terr:mkTex(gl,drawTerr), brick:mkTex(gl,drawBrick),
-  nolla:mkTex(gl,drawNolla), hydGO:mkTex(gl,hydStar(["#e9dcc0","#c4703c","#4f7c5a","#a33c2c"],5)), hydBR:mkTex(gl,hydCircles(["#dcc8a6","#6e4126","#b88a50","#3e2a1e"],7)),
+  nolla:mkTex(gl,drawNolla), nollaC:mkTex(gl,drawNollaC), nollaB:mkTex(gl,drawNollaB), nollaK:mkTex(gl,drawNollaK), hydGO:mkTex(gl,hydStar(["#e9dcc0","#c4703c","#4f7c5a","#a33c2c"],5)), hydBR:mkTex(gl,hydCircles(["#dcc8a6","#6e4126","#b88a50","#3e2a1e"],7)),
   redMarble:mkTex(gl,drawRedMarble), hydBath:mkTex(gl,hydStar(["#eee8db","#8fa596","#c9d4c9","#4c534f"],9)),
   zellige:mkTex(gl,drawZellige), metro:mkTex(gl,drawMetro), lime:mkTex(gl,drawLime), porc:mkTex(gl,drawPorc), whiteTile:mkTex(gl,drawWhiteTile),
   beige:mkTex(gl,drawBeige), floorBeige:mkTex(gl,drawFloorBeige), whiteBrick:mkTex(gl,drawWhiteBrick), rasilla:mkTex(gl,drawRasilla), terrazo:mkTex(gl,drawTerrazo)};
