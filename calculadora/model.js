@@ -29,14 +29,22 @@ function irpfAhorro(ganancia) {
 }
 
 var DEFAULTS = {
+  bbva: true, /* condiciones de BBVA: tope por endeudamiento sobre las nóminas, padres y ahorros automáticos */
   precio: 395000,
-  obras: 75000,
-  obrasAntes: 30000,
+  obras: 0, /* las reformas se harían después de vender el piso */
+  obrasAntes: 0,
   venta: 395000,
-  ahorros: 75000, /* tus ahorros que pones en la compra */
-  padres: 100000,
+  ahorros: 100000, /* tus ahorros que pones en la compra (si no es automático) */
+  ahorrosAuto: true, /* poner todo salvo el colchón */
+  padres: 0, /* solo se usa si padresAuto es false */
+  padresAuto: true, /* tus padres ponen solo lo que falte */
+  padresMax: 170000,
+  nominaTu: 2950, /* nómina mensual para el banco, sin prorratear pagas extra */
+  nominaJulia: 3000,
+  endeudPct: 100 / 3, /* la suma de cuotas no puede pasar de 1/3 de las nóminas */
+  hipotecaAuto: true, /* lo necesario, hasta el máximo de BBVA */
   hipoteca: 'muface',
-  tipo: 2.6,
+  tipo: 2.7,
   plazo: 30,
   honorariosCompra: 1.5,
   honorariosVenta: 2.5,
@@ -48,14 +56,14 @@ var DEFAULTS = {
   cuotaActual: 350,
   ahorrosTotales: 100000, /* tus ahorros totales */
   ahorrosJulia: 25000, /* ahorros totales de Julia */
-  colchonMin: 25000, /* colchón mínimo de cada uno */
+  colchonMin: 0, /* colchón que guarda cada uno */
   ingresos: 5833, /* ingresos netos de los dos al mes */
   ingresosTu: 3500, /* tus ingresos netos al mes (3.000 € en 14 pagas) */
   comprador: 'dos', /* 'dos' o 'solo' */
   cancelarActual: false, /* cancelar ya la hipoteca actual con tus ahorros */
   costeCancelar: 600, /* comisión y cancelación registral, aproximado */
   titularidad: 75,
-  hipotecaMax: true,
+  hipotecaMax: false,
   hipotecaPedida: null,
   efectivoJulia: 0,
   valorAdquisicion: 250000,
@@ -65,6 +73,7 @@ var DEFAULTS = {
   amortPct: 54,
   colchonObjetivo: null,
   repartoHip: 50,
+  libre: 70, /* porcentaje tuyo del escenario libre */
   m2: 285,
   mediana: 1394
 };
@@ -99,26 +108,51 @@ function calcular(p0) {
   r.obrasDespues = p.obras - r.obrasAntes;
   r.pagarAhora = r.totalCompra + r.obrasAntes;
   var efJulia = p.efectivoJulia || 0;
-  r.disponible = p.ahorros + p.padres + efJulia; /* efectivo que entra: tus ahorros, tus padres y el de Julia */
+  var bbva = p.bbva !== false;
+  r.bbva = bbva;
   r.baseTasacion = p.tasacion > 0 ? Math.min(p.precio, p.tasacion) : p.precio;
-  r.maxHipoteca = r.baseTasacion * ltv;
+  r.maxLTV = r.baseTasacion * ltv;
+  /* Endeudamiento (BBVA): la suma de cuotas, incluida la de tu piso mientras no esté cancelada, no pasa de 1/3 de las nóminas */
+  r.nominaRef = solo ? (p.nominaTu || 0) : (p.nominaTu || 0) + (p.nominaJulia || 0);
+  r.limiteCuotas = r.nominaRef * ((p.endeudPct === undefined ? 100 / 3 : p.endeudPct) / 100);
+  var fu = pmt(1, p.tipo, p.plazo);
+  r.maxEndeud = fu > 0 ? Math.max(0, (r.limiteCuotas - r.cuotaActualEf) / fu) : 0;
+  r.maxHipoteca = bbva ? Math.min(r.maxLTV, r.maxEndeud) : r.maxLTV;
+  r.topeHipoteca = bbva && r.maxEndeud < r.maxLTV ? 'endeud' : 'ltv';
+  /* Tus ahorros: todo salvo el colchón (y lo que uses para cancelar), o lo que pongas a mano */
+  r.ahorros = (bbva && p.ahorrosAuto !== false) ? Math.max(0, r.ahorrosLibres - (p.colchonMin || 0)) : p.ahorros;
+  var sinPadres = r.pagarAhora - r.ahorros - efJulia; /* lo que falta antes de hipoteca y padres */
+  var padresAuto = bbva && p.padresAuto !== false;
+  var auto = Math.max(0, Math.min(sinPadres - (padresAuto ? 0 : (p.padres || 0)), r.maxHipoteca));
+  var pedida = auto;
+  if (bbva) {
+    if (p.hipotecaAuto === false && p.hipotecaPedida !== null && p.hipotecaPedida !== undefined) { pedida = Math.min(Math.max(0, p.hipotecaPedida), r.maxHipoteca); }
+  } else if (p.hipotecaMax) { pedida = r.maxHipoteca; }
+  else if (p.hipotecaPedida !== null && p.hipotecaPedida !== undefined) { pedida = Math.min(Math.max(0, p.hipotecaPedida), r.maxHipoteca); }
+  /* Tus padres: solo lo que falte, hasta su tope */
+  r.padresMax = p.padresMax === undefined ? Infinity : p.padresMax;
+  if (padresAuto) {
+    r.padresNecesario = Math.max(0, sinPadres - pedida);
+    r.padres = Math.min(r.padresNecesario, r.padresMax);
+  } else {
+    r.padres = p.padres || 0;
+    r.padresNecesario = r.padres;
+  }
+  r.padresExcede = r.padresNecesario > r.padresMax + 0.5;
+  r.disponible = r.ahorros + r.padres + efJulia; /* efectivo que entra: tus ahorros, tus padres y el de Julia */
   var falta = r.pagarAhora - r.disponible;
   r.hipotecaNecesaria = Math.max(0, falta);
-  var auto = Math.max(0, Math.min(falta, r.maxHipoteca));
-  var pedida = auto;
-  if (p.hipotecaMax) { pedida = r.maxHipoteca; }
-  else if (p.hipotecaPedida !== null && p.hipotecaPedida !== undefined) { pedida = Math.min(Math.max(0, p.hipotecaPedida), r.maxHipoteca); }
   r.hipotecaAlComprar = pedida;
   r.hipotecaAutomatica = auto; /* lo estrictamente necesario */
   r.hipotecaDeMas = Math.max(0, pedida - Math.max(0, falta)); /* hipoteca por encima de lo necesario: queda como efectivo */
   r.faltaEntrada = Math.max(0, falta - pedida);
   r.sobraPrestamo = Math.max(0, pedida - falta);
   /* Tasación por debajo de la cual el 80 % no cubre lo que falta y habría que tirar de tu colchón */
-  r.tasacionMinima = ltv > 0 ? r.hipotecaNecesaria / ltv : 0;
+  r.tasacionMinima = ltv > 0 ? Math.min(r.hipotecaNecesaria, r.hipotecaAlComprar) / ltv : 0;
   r.precioM2 = p.m2 > 0 ? p.precio / p.m2 : 0;
   /* Colchones por persona. El tuyo: lo que no pones, menos lo que falte, más lo que sobre de hipoteca
      (pones tú todo el efectivo y luego amortizas tú). El de Julia: lo que no pone. */
-  r.liquidoTrasCompra = r.ahorrosLibres - p.ahorros - r.faltaEntrada + r.sobraPrestamo;
+  r.liquidoTrasCompra = r.ahorrosLibres - r.ahorros - r.faltaEntrada + r.sobraPrestamo;
   r.colchonJulia = (p.ahorrosJulia || 0) - efJulia;
 
   /* Aportaciones a la compra (sin obras). Julia: su efectivo + su parte de la hipoteca final. Tú: el resto,
@@ -135,7 +169,7 @@ function calcular(p0) {
   /* Venta del piso */
   r.honorariosVenta = p.venta * (p.honorariosVenta / 100) * iva;
   r.netoVenta = p.venta - r.pendienteVenta - r.honorariosVenta - p.otrosVenta;
-  r.caja = r.netoVenta - p.padres - r.obrasDespues;
+  r.caja = r.netoVenta - r.padres - r.obrasDespues;
   var maxAmort = Math.max(0, Math.min(r.caja, r.hipotecaAlComprar));
   r.liquidoSinAmortizar = r.liquidoTrasCompra + r.caja; /* efectivo máximo que puedes quedarte */
   r.colchonMinimoPosible = r.liquidoSinAmortizar - maxAmort; /* efectivo si amortizas todo lo posible */
@@ -218,7 +252,7 @@ function calcular(p0) {
   r.juliaMaxReinvertir = Math.max(0, 1 - r.titularidadMinima); /* % máximo de Julia sin pagar IRPF */
 
   /* Ratios: si compras solo, sobre tus ingresos; si compráis los dos, sobre los de los dos */
-  r.ingresosRef = solo ? (p.ingresosTu || 0) : (p.ingresos || 0);
+  r.ingresosRef = bbva ? r.nominaRef : (solo ? (p.ingresosTu || 0) : (p.ingresos || 0));
   r.ratioMientrasVendeis = r.ingresosRef > 0 ? r.cuotaMientrasVendeis / r.ingresosRef : 0;
   r.ratioNueva = r.ingresosRef > 0 ? r.cuotaAlComprar / r.ingresosRef : 0;
   r.ratioFinal = r.ingresosRef > 0 ? r.cuotaFinal / r.ingresosRef : 0;
@@ -227,6 +261,22 @@ function calcular(p0) {
   r.hipMax30 = f1 > 0 ? Math.max(0, (0.30 * r.ingresosRef - r.cuotaActualEf) / f1) : 0;
   r.hipMax35 = f1 > 0 ? Math.max(0, (0.35 * r.ingresosRef - r.cuotaActualEf) / f1) : 0;
   r.honorariosTotales = r.honorariosCompra + r.honorariosVenta;
+
+  /* Viabilidad con las condiciones del banco */
+  r.endeudOk = r.cuotaMientrasVendeis <= r.limiteCuotas + 1;
+  r.motivos = [];
+  if (r.padresExcede) r.motivos.push('harían falta ' + Math.round(r.padresNecesario) + ' € de tus padres (máximo ' + Math.round(r.padresMax) + ' €)');
+  else if (r.faltaEntrada > 1) r.motivos.push('faltan ' + Math.round(r.faltaEntrada) + ' € para la entrada');
+  if (bbva && !r.endeudOk) r.motivos.push('las cuotas pasan de 1/3 de la nómina');
+  if (r.faltaTrasVender > 1) r.motivos.push('el piso no cubre la devolución a tus padres');
+  r.viable = r.motivos.length === 0;
+  /* Préstamo tuyo a Julia (si tiene más porcentaje que lo que aporta) y tu posición neta */
+  r.prestamoJulia = solo ? 0 : Math.max(0, r.regalo > 100 ? r.regalo : 0);
+  r.tuDeudaFinal = solo ? r.hipotecaFinal : r.hipotecaFinal * (1 - rep);
+  /* Lo que tienes menos lo que debes, tras vender: efectivo libre + lo que te debe Julia + tu parte de la casa (a coste de
+     compra) − tu parte de la hipoteca − el IRPF de lo no reinvertido. Así los repartos con o sin préstamo se comparan bien. */
+  r.tuParteCasa = r.totalCompra * (p.titularidad / 100);
+  r.posicionNeta = r.liquidoFinal + r.prestamoJulia + r.tuParteCasa - r.tuDeudaFinal - r.irpfNoReinvertido;
   return r;
 }
 
@@ -248,6 +298,24 @@ function opcionesSolo(p) {
   return { A: A, B: B, C: C, D: D };
 }
 
+/* Escenarios con las condiciones de BBVA. Tú solo no amortizas al vender (el dinero queda libre); comprando los dos
+   se amortiza lo justo para que no haya donación. La posición neta no cambia por amortizar más o menos. */
+function escenarios(p, libre) {
+  var b = Object.assign({}, p, { bbva: true, padresAuto: true, ahorrosAuto: true, hipotecaAuto: true, hipotecaMax: false, hipotecaPedida: null, colchonObjetivo: null });
+  var solo = { comprador: 'solo', amortCuadra: false, amortPct: 0 };
+  var dos = { comprador: 'dos', amortCuadra: true, cancelarActual: false };
+  var L = libre === undefined ? p.titularidad : libre;
+  var defs = [
+    { id: 'solo', n: 'Tú solo, sin cancelar tu hipoteca', x: Object.assign({}, solo, { cancelarActual: false }) },
+    { id: 'soloCancela', n: 'Tú solo, cancelando antes tu hipoteca', x: Object.assign({}, solo, { cancelarActual: true }) },
+    { id: 'd75', n: '75/25, hipoteca conjunta', x: Object.assign({}, dos, { titularidad: 75 }) },
+    { id: 'd76', n: '76/24, hipoteca conjunta', x: Object.assign({}, dos, { titularidad: 76 }) },
+    { id: 'd50', n: '50/50, con préstamo tuyo a Julia', x: Object.assign({}, dos, { titularidad: 50 }) },
+    { id: 'libre', n: L + '/' + (100 - L) + ', porcentaje libre', x: Object.assign({}, dos, { titularidad: L }) }
+  ];
+  return defs.map(function (d) { var q = Object.assign({}, b, d.x); return { id: d.id, n: d.n, x: d.x, r: calcular(q) }; });
+}
+
 /* IRPF de lo no reinvertido según el porcentaje (0-100) que tenga Julia */
 function costeJulia(p, juliaPct) {
   var q = Object.assign({}, p, { comprador: 'dos', titularidad: 100 - juliaPct });
@@ -256,5 +324,5 @@ function costeJulia(p, juliaPct) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { pmt: pmt, irpfAhorro: irpfAhorro, calcular: calcular, costeJulia: costeJulia, opcionesSolo: opcionesSolo, DEFAULTS: DEFAULTS };
+  module.exports = { pmt: pmt, irpfAhorro: irpfAhorro, calcular: calcular, costeJulia: costeJulia, opcionesSolo: opcionesSolo, escenarios: escenarios, DEFAULTS: DEFAULTS };
 }

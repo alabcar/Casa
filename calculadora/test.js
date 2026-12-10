@@ -1,4 +1,7 @@
-const { calcular, DEFAULTS: DEF, pmt, irpfAhorro, costeJulia } = require('./model.js');
+const { calcular, DEFAULTS: DEFN, pmt, irpfAhorro, costeJulia, escenarios } = require('./model.js');
+// Los tests de antes usan los supuestos anteriores a BBVA (sin tope por endeudamiento, padres y ahorros a mano, 2,60 %)
+const LEGACY = { bbva: false, tipo: 2.6, obras: 75000, obrasAntes: 30000, ahorros: 75000, padres: 100000, colchonMin: 25000, hipotecaMax: true };
+const DEF = Object.assign({}, DEFN, LEGACY);
 // Los tests antiguos parten de los valores previos: hipoteca automática, amortización por porcentaje,
 // una sola bolsa de ahorros de 145.000 con 100.000 puestos y los datos de entonces
 const DEFAULTS = Object.assign({}, DEF, { hipotecaMax: false, amortCuadra: false, amortPct: 100, precio: 400000, obras: 50000, venta: 370000, ahorros: 100000, ahorrosTotales: 145000 });
@@ -171,5 +174,34 @@ if (!alto.ni100Cubre) { ok = false; console.log('FALLA ni100Cubre'); }
 ex(v.deudaJuliaInicial, 0.25 * compra, 0.5, 'Pacto: Julia asume desde el principio el 25 % del coste:');
 ex(v.cuotaPuenteJulia, v.cuotaJulia, 0.5, 'Pacto: su cuota mientras vendéis = su cuota final:');
 ex(v.colchonJuliaSiPagaObras, 25000 - 18750, 0.5, 'Colchón de Julia si te devuelve sus obras:');
+
+// --- Condiciones de BBVA (diciembre 2026): 2,70 % a 30 años, cuotas ≤ 1/3 de 2.950 €, padres hasta 170.000, colchón 0, sin obras ---
+const B = Object.assign({}, DEFN);
+const fB = pmt(1, 2.7, 30);
+const sb = calcular(Object.assign({}, B, { comprador: 'solo', cancelarActual: false }));
+ex(sb.maxHipoteca, (2950 / 3 - 350) / fB, 1, 'BBVA solo sin cancelar: hipoteca máxima (~156.000):');
+ex(sb.hipotecaAlComprar, sb.maxHipoteca, 1, 'Se pide el máximo porque no llega:');
+ex(sb.padresNecesario, compra - 100000 - sb.maxHipoteca, 1, 'Padres necesarios (~184.400):');
+if (sb.viable || !sb.padresExcede) { ok = false; console.log('FALLA: solo sin cancelar no debería ser viable'); }
+ex(sb.cuotaMientrasVendeis, 2950 / 3, 1, 'Las cuotas llegan justo a 1/3:');
+const sc = calcular(Object.assign({}, B, { comprador: 'solo', cancelarActual: true }));
+ex(sc.maxHipoteca, (2950 / 3) / fB, 1, 'BBVA solo cancelando: hipoteca máxima (~242.400):');
+ex(sc.ahorros, 100000 - 56000 - 600, 0.5, 'Cancelando pones lo que queda de tus ahorros:');
+ex(sc.padresNecesario, compra - (100000 - 56600) - sc.maxHipoteca, 1, 'Padres necesarios cancelando (~154.700):');
+if (!sc.viable) { ok = false; console.log('FALLA: cancelando debería ser viable', sc.motivos); }
+ex(sc.importeObtenido, 395000 - 11948.75 - 4100, 0.5, 'Cancelando, la hipoteca no se resta en la reinversión:');
+const E = escenarios(B, 70);
+const byId = id => E.find(e => e.id === id).r;
+const e75 = byId('d75'), e50 = byId('d50'), e76 = byId('d76');
+ex(e75.maxHipoteca, 316000, 1, 'Los dos: manda el 80 % (316.000):');
+ex(e75.regalo, 0, 0.5, '75/25 sin donación:');
+ex(e75.prestamoJulia, 0, 0.5, '75/25 sin préstamo a Julia:');
+ex(e50.prestamoJulia, 0.5 * compra - 0.5 * 316000, 1, '50/50: préstamo a Julia = su mitad menos su mitad de la hipoteca:');
+ex(e75.posicionNeta - e50.posicionNeta, e50.irpfNoReinvertido - e75.irpfNoReinvertido, 1, 'La posición neta solo difiere por el IRPF:');
+ex(e76.irpfNoReinvertido, 0, 0.5, '76/24 sin IRPF:');
+const mueve = calcular(Object.assign({}, B, { comprador: 'solo', cancelarActual: true, amortCuadra: false, amortPct: 50 }));
+ex(mueve.posicionNeta, sc.posicionNeta, 1, 'Amortizar más o menos no cambia la posición neta:');
+const tope2 = calcular(Object.assign({}, B, { padresMax: 200000, comprador: 'solo' }));
+if (!tope2.viable) { ok = false; console.log('FALLA: con 200.000 de tope debería ser viable', tope2.motivos); }
 console.log(ok ? 'TODO OK' : 'HAY FALLOS');
 process.exit(ok ? 0 : 1);

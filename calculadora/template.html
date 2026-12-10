@@ -193,6 +193,27 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   .tile.main strong { font-size: 1.05rem; }
   .num input { width: 96px; }
 }
+#c-escenarios { margin-bottom: 14px; }
+.esc-sub { margin: -4px 0 8px; color: var(--muted); font-size: 13px; }
+.esc-libre { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.esc-libre input { width: 64px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; }
+.esc-wrap { overflow-x: auto; }
+table.esc { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.esc th { text-align: right; font-weight: 600; color: var(--muted); font-size: 11.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.esc th:first-child, table.esc td:first-child { text-align: left; }
+table.esc td { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+table.esc td:first-child { white-space: normal; min-width: 190px; }
+table.esc th:first-child, table.esc td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
+@media (max-width: 600px) { table.esc td:first-child { min-width: 150px; } }
+table.esc tr.row { cursor: pointer; }
+table.esc tr.row:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+table.esc tr.no td { color: var(--muted); }
+table.esc tr.no td:first-child { color: var(--ink); }
+table.esc .st { display: block; font-size: 11.5px; margin-top: 2px; }
+table.esc .st.ok { color: var(--ok); } table.esc .st.bad { color: var(--bad); }
+table.esc td.x { color: var(--bad); font-weight: 600; }
+table.esc td.best { font-weight: 700; }
+.esc-nota { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -206,6 +227,14 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     <div class="tile" id="tile-colchon"><span class="k">Tu colchón final</span><strong id="r-colchon"></strong><span class="s" id="r-colchon-s"></span></div>
     <div class="chips" id="chips"></div>
   </div>
+
+  <section class="card" id="c-escenarios">
+    <h2>Escenarios con las condiciones de BBVA</h2>
+    <p class="esc-sub">Hipoteca al <span id="esc-tipo"></span> a <span id="esc-plazo"></span> años, hasta el 80 % y con las cuotas por debajo de 1/3 de la nómina. Tus padres ponen solo lo que falte, hasta <span id="esc-padres"></span>. Pulsa una fila para verla abajo.</p>
+    <label class="esc-libre">Porcentaje libre: tú <input id="esc-libre" type="number" min="50" max="100" step="1" inputmode="numeric"> %</label>
+    <div class="esc-wrap"><table class="esc" id="esc"></table></div>
+    <p class="esc-nota" id="esc-nota"></p>
+  </section>
 
   <div class="layout">
   <div class="col-a">
@@ -258,12 +287,12 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 
   var FIELDS = [
     { id: 'precio', label: 'Precio de compra (oferta)', min: 340000, max: 460000, step: 1000, dyn: true },
-    { id: 'hipotecaPedida', label: 'Hipoteca que se pide', min: 0, max: 400000, step: 5000, check: 'hipotecaMax', checkLabel: 'Pedir el máximo del banco (80 %)', hint: 'Lo que no haga falta para pagar la compra se queda como efectivo y se amortiza luego sin comisión.' },
+    { id: 'hipotecaPedida', label: 'Hipoteca que se pide', min: 0, max: 400000, step: 5000, check: 'hipotecaAuto', checkLabel: 'Lo necesario, hasta el máximo de BBVA', hint: 'Máximo: el 80 % del menor entre precio y tasación, y que las cuotas no pasen de 1/3 de las nóminas.', dyn: true },
     { id: 'obras', label: 'Obras totales', min: 0, max: 150000, step: 5000, hint: 'No cuentan para la titularidad y se reparten por escrito aparte. Para la reinversión solo contarían si son rehabilitación (cubierta o estructura y más del 25 % del valor sin suelo): pregúntalo al gestor.' },
     { id: 'obrasAntes', label: 'Obras que se hacen antes de vender', min: 0, max: 150000, step: 5000, hint: 'Lo que pase del total de obras no cuenta.' },
     { id: 'venta', label: 'Precio de venta del piso', min: 300000, max: 500000, step: 1000 },
-    { id: 'ahorros', label: 'Tus ahorros que pones', min: 0, max: 150000, step: 1000, dyn: true, opt: 'cancelarActual', optLabel: 'Cancelar ya mi hipoteca actual con mis ahorros' },
-    { id: 'padres', label: 'Préstamo de tus padres', min: 0, max: 200000, step: 5000, hint: 'Se devuelve con el dinero del piso. No cambia la hipoteca final.' },
+    { id: 'ahorros', label: 'Tus ahorros que pones', min: 0, max: 150000, step: 1000, dyn: true, check: 'ahorrosAuto', checkLabel: 'Todo salvo el colchón', opt: 'cancelarActual', optLabel: 'Cancelar ya mi hipoteca actual con mis ahorros' },
+    { id: 'colchonMin', label: 'Colchón que se guarda cada uno', min: 0, max: 60000, step: 1000, hint: 'No se pone en la compra.' },
     { id: 'efectivoJulia', label: 'Ahorros que pone Julia', min: 0, max: 50000, step: 1000, dyn: true },
     { id: 'titularidad', label: 'Tu titularidad en la escritura', min: 50, max: 100, step: 1, unit: '%', dyn: true },
     { id: 'repartoHip', label: 'Hipoteca final que asume Julia', min: 0, max: 100, step: 5, unit: '%', hint: '50 % = cada uno la mitad de la hipoteca que quede tras amortizar.' },
@@ -273,7 +302,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 
   var ADJ = [
     { id: 'hipoteca', label: 'Hipoteca', type: 'select', wide: true, options: [
-      ['muface', 'MUFACE fijo 2,60 %: amortización parcial sin comisión'],
+      ['muface', 'BBVA MUFACE fijo 2,70 %: amortización parcial sin comisión'],
       ['rentas', 'Rentas Altas 2,75 %: 25 % anual libre, resto hasta 2 %'],
       ['rentas265', 'Rentas Altas con seguros 2,65 % (por autorizar)'],
       ['otro', 'Otra: comisión hasta 2 % de lo amortizado']
@@ -290,16 +319,17 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     { id: 'cuotaActual', label: 'Cuota hipoteca actual (€/mes)', type: 'int' },
     { id: 'ahorrosTotales', label: 'Tus ahorros totales (€)', type: 'int' },
     { id: 'ahorrosJulia', label: 'Ahorros totales de Julia (€)', type: 'int' },
-    { id: 'colchonMin', label: 'Colchón mínimo de cada uno (€)', type: 'int' },
-    { id: 'ingresos', label: 'Ingresos netos de los dos al mes (€)', type: 'int' },
-    { id: 'ingresosTu', label: 'Tus ingresos netos al mes (€, 14 pagas en 12)', type: 'int' },
+    { id: 'nominaTu', label: 'Tu nómina mensual para el banco (€, sin prorratear)', type: 'int' },
+    { id: 'nominaJulia', label: 'Nómina mensual de Julia para el banco (€)', type: 'int' },
+    { id: 'endeudPct', label: 'Límite de las cuotas sobre la nómina (%)', type: 'dec' },
+    { id: 'padresMax', label: 'Máximo que te prestan tus padres (€)', type: 'int' },
     { id: 'costeCancelar', label: 'Coste de cancelar tu hipoteca actual (€)', type: 'int' },
     { id: 'm2', label: 'Metros construidos de la casa', type: 'int' },
     { id: 'mediana', label: 'Mediana de la zona (€/m²)', type: 'int' },
     { id: 'valorAdquisicion', label: 'Valor de adquisición del piso (€)', type: 'int' }
   ];
 
-  var PRESETS = { muface: 2.6, rentas: 2.75, rentas265: 2.65 };
+  var PRESETS = { muface: 2.7, rentas: 2.75, rentas265: 2.65 };
 
   function num(n) {
     var neg = n < 0;
@@ -355,6 +385,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
           /* Al desmarcar se parte del valor que se estaba usando */
           if (f.id === 'hipotecaPedida' && P.hipotecaPedida === null) { P.hipotecaPedida = last ? Math.round(last.hipotecaAlComprar) : 0; }
           if (f.id === 'amortPct' && last) { P.amortPct = Math.round(last.amortPctEf); P.colchonObjetivo = null; }
+          if (f.id === 'ahorros' && last) { P.ahorros = Math.round(last.ahorros); }
         }
         update();
       });
@@ -394,7 +425,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 
   function ponerComprador(v) {
     P.comprador = v;
-    P.hipotecaMax = v === 'solo' ? false : DEFAULTS.hipotecaMax;
+    P.hipotecaAuto = true;
     P.hipotecaPedida = null;
     P.amortCuadra = true;
     P.colchonObjetivo = null;
@@ -451,10 +482,12 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       if (enfocado !== 'n-amortPct') { $('n-amortPct').value = num(r.amortPctEf); }
       $('r-amortPct').value = Math.round(r.amortPctEf);
     }
-    $('c-hipotecaPedida').checked = !!P.hipotecaMax;
+    $('c-hipotecaPedida').checked = P.hipotecaAuto !== false;
+    $('c-ahorros').checked = P.ahorrosAuto !== false;
+    if (P.ahorrosAuto !== false) { if (enfocado !== 'n-ahorros') { $('n-ahorros').value = num(r.ahorros); } $('r-ahorros').value = Math.round(r.ahorros); }
     $('c-amortPct').checked = r.amortModo === 'cuadra' || r.amortModo === 'colchon';
     $('o-cancelarActual').checked = !!P.cancelarActual;
-    if (P.hipotecaMax || P.hipotecaPedida === null) {
+    if (P.hipotecaAuto !== false || P.hipotecaPedida === null) {
       if (enfocado !== 'n-hipotecaPedida') { $('n-hipotecaPedida').value = num(r.hipotecaAlComprar); }
       $('r-hipotecaPedida').value = Math.round(r.hipotecaAlComprar);
     }
@@ -468,30 +501,24 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     $('r-colchon-s').textContent = 'Julia ' + eur(r.colchonJulia) + (julBajo ? ' (bajo)' : '');
     $('tile-colchon').className = 'tile' + (tuBajo ? ' low' : '');
     var f1 = pmt(1, P.tipo, P.plazo);
-    var max35SinActual = f1 > 0 ? 0.35 * r.ingresosRef / f1 : 0;
-    var max30SinActual = f1 > 0 ? 0.30 * r.ingresosRef / f1 : 0;
-    var estadoPuente = solo
-      ? (r.ratioMientrasVendeis > 0.35 ? 'bad' : r.ratioMientrasVendeis > 0.30 ? 'warn' : 'ok')
-      : (r.ratioMientrasVendeis > 0.35 ? 'warn' : 'ok');
+    var estadoPuente = r.endeudOk ? 'ok' : 'bad';
 
     /* Avisos */
     var A = [];
-    if (r.faltaEntrada > 0) {
-      A.push(alerta('bad', 'No llega la entrada', 'El banco presta como máximo ' + eur(r.maxHipoteca) + ' (' + P.ltv + ' %). Faltan ' + eur(r.faltaEntrada) + ' antes de vender; saldrían de tu colchón' + (solo ? '' : ', de ahorros de Julia') + ' o de dejar obras para después.'));
+    var topeTxt = r.topeHipoteca === 'endeud' ? 'por endeudamiento (cuotas hasta ' + eur(r.limiteCuotas) + ' al mes' + (r.cancela ? '' : ', contando los ' + eur(P.cuotaActual) + ' de tu piso') + ')' : 'por el ' + P.ltv + ' % de ' + eur(r.baseTasacion);
+    if (r.padresExcede) {
+      A.push(alerta('bad', 'Harían falta ' + eur(r.padresNecesario) + ' de tus padres', 'El máximo es ' + eur(r.padresMax) + ': faltan ' + eur(r.faltaEntrada) + '. BBVA presta como mucho ' + eur(r.maxHipoteca) + ' ' + topeTxt + '.'));
+    } else if (r.faltaEntrada > 0) {
+      A.push(alerta('bad', 'No llega la entrada', 'El banco presta como máximo ' + eur(r.maxHipoteca) + ' ' + topeTxt + '. Faltan ' + eur(r.faltaEntrada) + ' antes de vender.'));
     } else if (r.hipotecaDeMas > 0) {
       A.push(alerta('ok', 'Se piden ' + eur(r.hipotecaDeMas) + ' más de hipoteca de lo necesario', 'Sobran ' + eur(r.sobraPrestamo) + ' tras la compra y quedan en tu colchón hasta que amortices con la venta del piso. Se pagan intereses por ese dinero mientras tanto; también podrías pedir esa cantidad menos a tus padres.'));
     } else if (r.sobraPrestamo > 0) {
       A.push(alerta('warn', 'Sobra efectivo', 'Sobran ' + eur(r.sobraPrestamo) + ' tras la compra. Puedes pedir menos a tus padres o poner menos ahorros.'));
     } else {
-      A.push(alerta('ok', 'Financiación dentro del límite', 'Hipoteca de ' + eur(r.hipotecaAlComprar) + ' sobre un máximo de ' + eur(r.maxHipoteca) + ' (' + P.ltv + ' % del precio).'));
+      A.push(alerta('ok', 'Financiación dentro del límite', 'Hipoteca de ' + eur(r.hipotecaAlComprar) + ' sobre un máximo de ' + eur(r.maxHipoteca) + ' ' + topeTxt + '.' + (r.padres > 0 ? ' Tus padres ponen ' + eur(r.padres) + ' (máximo ' + eur(r.padresMax) + ').' : '')));
     }
-    if (solo) {
-      A.push(alerta(estadoPuente, 'Cuota mientras vendes: ' + eur(r.cuotaMientrasVendeis) + '/mes (' + pct(r.ratioMientrasVendeis) + ' de tus ingresos)',
-        'Hipoteca nueva ' + eur(r.cuotaAlComprar) + (r.cancela ? ' (ya cancelas la actual)' : ' más la actual ' + eur(P.cuotaActual)) + ' sobre tus ' + eur(r.ingresosRef) + '. Los bancos suelen pedir no pasar del 30-35 %: te darían como mucho unos ' + eur(r.hipMax35) + ' (35 %) o ' + eur(r.hipMax30) + ' (30 %)' + (r.cancela ? '' : ' contando tu hipoteca actual, o ' + eur(max35SinActual) + ' (35 %) si no la contaran') + '. Las opciones están en «La cuenta paso a paso».'));
-    } else {
-      A.push(alerta(estadoPuente, 'Cuota mientras vendéis: ' + eur(r.cuotaMientrasVendeis) + '/mes',
-        'Hipoteca nueva ' + eur(r.cuotaAlComprar) + (r.cancela ? ' (la actual ya cancelada)' : ' más la actual ' + eur(P.cuotaActual)) + ': ' + pct(r.ratioMientrasVendeis) + ' de ' + eur(r.ingresosRef) + ' (límite 35 %). Con el pacto de deuda, Julia paga ' + eur(r.cuotaPuenteJulia) + ' y tú ' + eur(r.cuotaPuenteTu) + '.'));
-    }
+    A.push(alerta(estadoPuente, 'Endeudamiento: ' + eur(r.cuotaMientrasVendeis) + '/mes de ' + eur(r.limiteCuotas) + ' (' + pct(r.ratioMientrasVendeis, 1) + ')',
+      'Hipoteca nueva ' + eur(r.cuotaAlComprar) + (r.cancela ? ' (tu hipoteca actual ya cancelada)' : ' más los ' + eur(P.cuotaActual) + ' de tu piso') + ', sobre ' + (solo ? 'tu nómina de ' : 'vuestras nóminas de ') + eur(r.nominaRef) + ' sin prorratear. BBVA admite hasta ' + dec(Number(P.endeudPct).toFixed(1)) + ' %.' + (solo ? '' : ' Con el pacto de deuda, Julia paga ' + eur(r.cuotaPuenteJulia) + ' y tú ' + eur(r.cuotaPuenteTu) + '.')));
     var tasEstado = r.tasacionMinima > r.baseTasacion + 1 ? 'bad' : (P.precio > 0 && r.tasacionMinima / P.precio > 0.97 ? 'warn' : 'ok');
     A.push(alerta(tasEstado, 'Tasación mínima: ' + eur(r.tasacionMinima),
       'Por debajo, el ' + P.ltv + ' % de la tasación no cubre lo que falta (' + eur(r.hipotecaNecesaria) + ') y la diferencia saldría de tu colchón. Cada 10.000 € menos de tasación son ' + eur(10000 * P.ltv / 100) + ' menos de hipoteca.'));
@@ -513,7 +540,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     if (r.faltaTrasVender > 0) {
       A.push(alerta('bad', 'El piso no cubre todo al venderlo', 'Faltarían ' + eur(r.faltaTrasVender) + ' para devolver a tus padres y pagar las obras pendientes.'));
     }
-    A.push(alerta('ok', 'Cuota final: ' + eur(r.cuotaFinal) + '/mes', pct(r.ratioFinal) + (solo ? ' de tus ingresos netos.' : ' de vuestros ingresos netos. Tú ' + eur(r.cuotaTu) + ' y Julia ' + eur(r.cuotaJulia) + '.')));
+    A.push(alerta('ok', 'Cuota final: ' + eur(r.cuotaFinal) + '/mes', pct(r.ratioFinal, 1) + (solo ? ' de tu nómina.' : ' de vuestras nóminas. Tú ' + eur(r.cuotaTu) + ' y Julia ' + eur(r.cuotaJulia) + '.')));
     var notaCancela = r.cancela ? ' Al cancelar ya tu hipoteca actual, al vender no hay hipoteca pendiente que restar y el importe a reinvertir sube ' + eur(P.pendiente) + '.' : '';
     if (r.ni100Cubre) {
       A.push(alerta('warn', 'Ni con el 100 % reinviertes todo', 'El importe a reinvertir (' + eur(r.importeObtenido) + ') supera el coste de la compra (' + eur(r.totalCompra) + '). Pagarías unos ' + eur(r.irpfNoReinvertido) + ' de IRPF con tu titularidad actual.' + notaCancela));
@@ -554,7 +581,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       }
       A.push(alerta('ok', 'Obras: reparto por escrito', 'A prorrata: tú ' + eur(r.obrasTuyas) + ' y Julia ' + eur(r.obrasJulia) + '. Si las adelantas tú, ella te las debe: préstamo documentado (puede ser sin intereses, con modelo 600 exento) o crédito a tu favor. No cuentan para la titularidad.'));
     }
-    if (P.padres > 0) {
+    if (r.padres > 0) {
       A.push(alerta('ok', 'Préstamo de tus padres: por escrito', 'Contrato sin intereses con calendario de devolución y modelo 600 (exento) en el plazo de un mes, para que no se trate como donación.'));
     }
     $('alerts').innerHTML = A.join('');
@@ -573,8 +600,8 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     if (!tuBajo && !julBajo) chip('ok', 'Colchones');
     if (r.faltaTrasVender > 0) chip('bad', 'Piso no cubre: faltan ' + eur(r.faltaTrasVender));
     else chip('ok', 'Piso cubre');
-    chip(estadoPuente, 'Cuota puente ' + pct(r.ratioMientrasVendeis));
-    chip(r.ratioFinal > 0.35 ? 'warn' : 'ok', 'Cuota final ' + pct(r.ratioFinal));
+    chip(estadoPuente, 'Endeudamiento ' + pct(r.ratioMientrasVendeis, 1));
+    chip(r.padresExcede ? 'bad' : 'ok', 'Padres ' + eur(r.padresNecesario));
     chip(r.reinvierteTodo ? 'ok' : 'warn', r.reinvierteTodo ? 'Reinversión' : 'Reinversión: IRPF ≈ ' + eur(r.irpfNoReinvertido));
     if (P.honorariosCompra > 2) chip('warn', 'Honorarios compra > 2 %');
     if (r.comisionTope > 0) chip('warn', 'Comisión amortizar ≤ ' + eur(r.comisionTope));
@@ -598,9 +625,12 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       $('h-titularidad').textContent = 'Julia: ' + julPctEsc + ' % · tú mínimo ' + pct(r.titularidadMinima, 1) + ' para reinvertir todo (Julia hasta ' + pct(r.juliaMaxReinvertir, 1) + ')';
     }
     if ($('h-ahorros')) {
-      $('h-ahorros').textContent = 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - P.ahorros) +
+      $('h-ahorros').textContent = 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - r.ahorros) +
         (r.sobraPrestamo > 0 ? ', más ' + eur(r.sobraPrestamo) + ' que sobran de la hipoteca' : '') +
         (r.faltaEntrada > 0 ? ', menos ' + eur(r.faltaEntrada) + ' que faltan' : '') + '.';
+    }
+    if ($('h-hipotecaPedida')) {
+      $('h-hipotecaPedida').textContent = 'Máximo de BBVA: ' + eur(r.maxHipoteca) + ' (80 %: ' + eur(r.maxLTV) + ' · endeudamiento: ' + eur(r.maxEndeud) + '). Tus padres: ' + eur(r.padresNecesario) + (r.padresExcede ? ' (pasa del máximo de ' + eur(r.padresMax) + ')' : '') + '.';
     }
     if ($('h-efectivoJulia')) {
       $('h-efectivoJulia').textContent = 'De sus ' + eur(P.ahorrosJulia) + ' le quedan ' + eur(r.colchonJulia) + '. Lo que ponga cuenta como aportación suya.';
@@ -610,27 +640,13 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       $('h-precio').textContent = eur(r.precioM2) + '/m² · mediana de la zona ≈ ' + eur(P.mediana) + '/m² (' + (d >= 0 ? '+' : '') + pct(d) + ')';
     }
 
+    renderEscenarios();
+
     /* Cuenta paso a paso */
     function row(k, v, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
     var nBloque = 0;
     function titulo(t) { nBloque++; return '<p class="block-title">' + nBloque + '. ' + t + '</p>'; }
     var D = '';
-    if (solo) {
-      var o = opcionesSolo(P);
-      var opc = function (letra, x, txt) {
-        return row(letra + '. ' + txt + ' (cuota ' + eur(x.cuotaMientrasVendeis) + ', tu colchón ' + eur(x.liquidoTrasCompra) + ')',
-          eur(x.hipotecaAlComprar) + ' · ' + pct(x.ratioMientrasVendeis) + (x.faltaEntrada > 0 ? ' · pasa del ' + P.ltv + ' %' : ''));
-      };
-      D += titulo('¿Te la dan a ti solo? Opciones con tus ' + eur(r.ingresosRef) + ' al mes') + '<dl class="rows">' +
-        opc('A', o.A, 'Pones tus ' + eur(P.ahorrosTotales) + ' y ' + eur(Math.min(P.obrasAntes, P.obras)) + ' de obras antes de vender') +
-        opc('B', o.B, 'Pones tus ' + eur(P.ahorrosTotales) + ' y todas las obras después') +
-        opc('C', o.C, 'Cancelas ya tu hipoteca actual, pones el resto y obras después') +
-        opc('D', o.D, 'Vendes el piso antes de escriturar: sin tus padres y con todas las obras') +
-        row('Hipoteca máxima al 35 %: contando tu hipoteca actual / sin contarla', eur(Math.max(0, (0.35 * r.ingresosRef - P.cuotaActual) / (f1 || 1))) + ' / ' + eur(max35SinActual)) +
-        row('Hipoteca máxima al 30 %: contando tu hipoteca actual / sin contarla', eur(Math.max(0, (0.30 * r.ingresosRef - P.cuotaActual) / (f1 || 1))) + ' / ' + eur(max30SinActual)) +
-        row('En todas, tras vender el piso', 'unos ' + eur(o.A.hipotecaFinal) + ' · ' + eur(pmt(o.A.hipotecaFinal, P.tipo, P.plazo)) + '/mes', 'tot') +
-        '</dl>';
-    }
     D += titulo('Al comprar') + '<dl class="rows">' +
       row('Casa', eur(P.precio)) +
       row('ITP ' + P.itp + ' %', eur(r.itp)) +
@@ -641,10 +657,10 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       row('A pagar ahora', eur(r.pagarAhora), 'tot') +
       '</dl>';
     D += '<p class="block-title">Cómo se paga</p><dl class="rows">' +
-      row('Tus ahorros', eur(P.ahorros)) +
+      row('Tus ahorros', eur(r.ahorros)) +
       (r.efectivoJulia > 0 ? row('Ahorros de Julia', eur(r.efectivoJulia)) : '') +
-      row('Préstamo de tus padres', eur(P.padres)) +
-      row('Hipoteca', eur(r.hipotecaAlComprar)) +
+      row('Préstamo de tus padres (lo necesario, máx. ' + eur(r.padresMax) + ')', eur(r.padres)) +
+      row('Hipoteca (máximo de BBVA ' + eur(r.maxHipoteca) + ')', eur(r.hipotecaAlComprar)) +
       (r.faltaEntrada > 0 ? row('De tu colchón (falta)', eur(r.faltaEntrada)) : '') +
       (r.sobraPrestamo > 0 ? row('Sobra y pasa a tu colchón', '-' + eur(r.sobraPrestamo)) : '') +
       row('Total', eur(r.pagarAhora), 'tot') +
@@ -656,7 +672,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       row('Honorarios ' + dec(P.honorariosVenta) + ' % + IVA', '-' + eur(r.honorariosVenta)) +
       row('Otros gastos de venta', '-' + eur(P.otrosVenta)) +
       row('Cobro neto', eur(r.netoVenta), 'tot') +
-      row('Devolver a tus padres', menos(P.padres)) +
+      row('Devolver a tus padres', menos(r.padres)) +
       row('Obras pendientes', menos(r.obrasDespues)) +
       row('Disponible para amortizar', eur(r.caja), 'tot') +
       row('Amortización de la hipoteca', eur(r.amortizacion)) +
@@ -664,10 +680,10 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       row('Hipoteca final', eur(r.hipotecaFinal), 'tot') +
       row('Cuota final', eur(r.cuotaFinal) + '/mes') +
       '</dl>';
-    D += titulo('Colchones (mínimo ' + eur(P.colchonMin) + ' cada uno)') + '<dl class="rows">' +
+    D += titulo('Colchones (' + eur(P.colchonMin) + ' cada uno)') + '<dl class="rows">' +
       row('Tus ahorros', eur(P.ahorrosTotales)) +
       (r.cancela ? row('Cancelas tu hipoteca actual', menos(r.usadoCancelar)) : '') +
-      row('Pones en la compra', menos(P.ahorros)) +
+      row('Pones en la compra', menos(r.ahorros)) +
       (r.faltaEntrada > 0 ? row('Cubres lo que falta', '-' + eur(r.faltaEntrada)) : '') +
       (r.sobraPrestamo > 0 ? row('Sobra de la hipoteca', '+' + eur(r.sobraPrestamo)) : '') +
       row('Tu colchón tras la compra', eur(r.liquidoTrasCompra), 'tot') +
@@ -715,6 +731,46 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     $('detalle').innerHTML = D;
   }
 
+  /* Tabla de escenarios */
+  var ESC = [];
+  function renderEscenarios() {
+    var libre = Math.max(50, Math.min(100, P.libre || 70));
+    ESC = escenarios(P, libre);
+    $('esc-tipo').textContent = dec(Number(P.tipo).toFixed(2)) + ' %';
+    $('esc-plazo').textContent = P.plazo;
+    $('esc-padres').textContent = eur(P.padresMax);
+    if (document.activeElement !== $('esc-libre')) { $('esc-libre').value = libre; }
+    var viables = ESC.filter(function (e) { return e.r.viable; });
+    var mejor = viables.length ? Math.max.apply(null, viables.map(function (e) { return e.r.posicionNeta; })) : null;
+    var h = '<thead><tr><th>Escenario</th><th>Hipoteca</th><th>Cuota puente → final</th><th>Endeudamiento</th><th>Padres</th><th>Préstamo a Julia</th><th>IRPF</th><th>Libre tras vender</th><th>Posición neta</th></tr></thead><tbody>';
+    ESC.forEach(function (e, i) {
+      var r = e.r;
+      var st = r.viable ? '<span class="st ok">✓ Viable</span>' : '<span class="st bad">✗ ' + r.motivos[0].charAt(0).toUpperCase() + r.motivos[0].slice(1).replace(/(\d{4,})/g, function (m) { return num(+m); }) + '</span>';
+      h += '<tr class="row' + (r.viable ? '' : ' no') + '" data-i="' + i + '">' +
+        '<td>' + e.n + st + '</td>' +
+        '<td>' + eur(r.hipotecaAlComprar) + '</td>' +
+        '<td>' + num(r.cuotaMientrasVendeis) + ' → ' + num(r.cuotaFinal) + ' €</td>' +
+        '<td' + (r.endeudOk ? '' : ' class="x"') + '>' + pct(r.ratioMientrasVendeis, 1) + '</td>' +
+        '<td' + (r.padresExcede ? ' class="x"' : '') + '>' + eur(r.padresNecesario) + '</td>' +
+        '<td>' + (r.solo ? '—' : eur(r.prestamoJulia)) + '</td>' +
+        '<td>' + eur(r.irpfNoReinvertido) + '</td>' +
+        '<td>' + eur(r.liquidoFinal) + '</td>' +
+        '<td' + (r.viable && mejor !== null && Math.abs(r.posicionNeta - mejor) < 1 ? ' class="best"' : '') + '>' + eur(r.posicionNeta) + '</td></tr>';
+    });
+    $('esc').innerHTML = h + '</tbody>';
+    $('esc-nota').innerHTML = '<b>Endeudamiento:</b> cuotas mientras vendes (con los ' + eur(P.cuotaActual) + ' de tu piso si no lo cancelas) sobre ' + eur(P.nominaTu) + ' de tu nómina o ' + eur(P.nominaTu + P.nominaJulia) + ' de las dos, sin prorratear. ' +
+      '<b>Tú solo:</b> no se amortiza al vender, el dinero queda libre para la reforma o para amortizar. <b>Los dos:</b> se amortiza lo justo para que no haya donación; si no llega (50/50), la diferencia es un préstamo tuyo a Julia. ' +
+      '<b>Posición neta:</b> libre + lo que te debe Julia + tu parte de la casa a precio de compra − tu parte de la hipoteca − IRPF. No cambia por amortizar más o menos. En negrita, la mejor de las viables.';
+  }
+  $('esc').addEventListener('click', function (ev) {
+    var tr = ev.target.closest('tr.row'); if (!tr) return;
+    var e = ESC[+tr.dataset.i]; if (!e) return;
+    Object.assign(P, e.x, { padresAuto: true, ahorrosAuto: true, hipotecaAuto: true, hipotecaPedida: null, colchonObjetivo: null });
+    syncInputs(); update();
+    $('c-cuenta').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('esc-libre').addEventListener('input', function () { var v = parseInt($('esc-libre').value, 10); if (v >= 50 && v <= 100) { P.libre = v; update(); } });
+
   function resumen() {
     var r = last || calcular(P);
     var solo = r.solo;
@@ -722,16 +778,14 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
     t.push('Calculadora casa Foios (orientativo)');
     t.push('Compra: ' + (solo ? 'tú solo (100 %)' : 'los dos (' + r.titularidad + ' % tú / ' + (100 - r.titularidad) + ' % Julia)'));
     t.push('Precio ' + eur(P.precio) + ' · Obras ' + eur(P.obras) + ' (' + eur(r.obrasAntes) + ' antes de vender) · Venta del piso ' + eur(P.venta));
-    t.push('Tus ahorros: pones ' + eur(P.ahorros) + ' de ' + eur(P.ahorrosTotales) + (r.cancela ? ' (antes cancelas tu hipoteca actual: ' + eur(r.usadoCancelar) + ')' : '') + (solo ? '' : ' · Julia pone ' + eur(r.efectivoJulia) + ' de ' + eur(P.ahorrosJulia)) + ' · Préstamo de padres ' + eur(P.padres));
+    t.push('Tus ahorros: pones ' + eur(r.ahorros) + ' de ' + eur(P.ahorrosTotales) + (r.cancela ? ' (antes cancelas tu hipoteca actual: ' + eur(r.usadoCancelar) + ')' : '') + (solo ? '' : ' · Julia pone ' + eur(r.efectivoJulia) + ' de ' + eur(P.ahorrosJulia)) + ' · Préstamo de padres ' + eur(r.padres) + (r.padresExcede ? ' (harían falta ' + eur(r.padresNecesario) + ')' : ''));
     t.push('Hipoteca ' + dec(Number(P.tipo).toFixed(2)) + ' % a ' + P.plazo + ' años');
     t.push('');
-    t.push('Al comprar: hipoteca ' + eur(r.hipotecaAlComprar) + (P.hipotecaMax ? ' (máximo del banco)' : '') + ', cuota ' + eur(r.cuotaAlComprar) + ' (' + eur(r.cuotaMientrasVendeis) + ' mientras ' + (solo ? 'vendes' : 'vendéis') + ', ' + pct(r.ratioMientrasVendeis) + ' de ' + (solo ? 'tus ingresos' : 'vuestros ingresos') + ') · Tasación mínima ' + eur(r.tasacionMinima));
-    t.push('Al vender: devolver ' + eur(P.padres) + ' a los padres y amortizar ' + eur(r.amortizacion) + (r.amortModo === 'cuadra' ? ' (lo justo para que no haya donación)' : r.amortModo === 'colchon' ? ' (todo salvo tu colchón mínimo)' : ''));
+    t.push('Al comprar: hipoteca ' + eur(r.hipotecaAlComprar) + ' (máximo BBVA ' + eur(r.maxHipoteca) + '), cuota ' + eur(r.cuotaAlComprar) + ' (' + eur(r.cuotaMientrasVendeis) + ' mientras ' + (solo ? 'vendes' : 'vendéis') + ', ' + pct(r.ratioMientrasVendeis, 1) + ' de ' + eur(r.nominaRef) + ' de nómina; límite ' + eur(r.limiteCuotas) + ')');
+    t.push('Al vender: devolver ' + eur(r.padres) + ' a los padres y amortizar ' + eur(r.amortizacion) + (r.amortModo === 'cuadra' ? ' (lo justo para que no haya donación)' : r.amortModo === 'colchon' ? ' (todo salvo tu colchón mínimo)' : ''));
     t.push('Hipoteca final: ' + eur(r.hipotecaFinal) + ', cuota ' + eur(r.cuotaFinal) + '/mes (' + pct(r.ratioFinal) + ')');
     t.push('Tu colchón: ' + eur(r.liquidoTrasCompra) + ' tras la compra y ' + eur(r.liquidoFinal) + ' al final (máximo sin amortizar ' + eur(r.liquidoSinAmortizar) + ') · Colchón de Julia ' + eur(r.colchonJulia));
-    if (solo) {
-      t.push('Hipoteca máxima orientativa con tus ingresos: ' + eur(r.hipMax35) + ' (35 %) / ' + eur(r.hipMax30) + ' (30 %)' + (r.cancela ? '' : ', contando tu hipoteca actual'));
-    } else {
+    if (!solo) {
       t.push('Reparto compra: tú ' + pct(r.aportTuPct, 1) + ', Julia ' + pct(r.juliaPct, 1) + ' (escritura ' + (100 - r.titularidad) + ' % Julia). ' + (Math.abs(r.regalo) <= TOL_DONACION ? 'Sin donación.' : (r.regalo > 0 ? 'Donación tuya a Julia: ' : 'Julia aporta de más: ') + eur(Math.abs(r.regalo))));
       t.push('Pacto de deuda desde el principio: tú ' + eur(r.deudaTuInicial) + ' / Julia ' + eur(r.deudaJuliaInicial) + ' · Cuota mientras vendéis: tú ' + eur(r.cuotaPuenteTu) + ' / Julia ' + eur(r.cuotaPuenteJulia));
       if (r.amortCuadrar !== null && !r.hipotecaPequenaParaJulia) { t.push('Amortización que cuadra el reparto: ' + eur(r.amortCuadrar) + ' · Cuota final tú ' + eur(r.cuotaTu) + ' / Julia ' + eur(r.cuotaJulia)); }
