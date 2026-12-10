@@ -231,7 +231,7 @@ table.esc td.best { font-weight: 700; }
   <section class="card" id="c-escenarios">
     <h2>Escenarios con las condiciones de BBVA</h2>
     <p class="esc-sub">Hipoteca al <span id="esc-tipo"></span> a <span id="esc-plazo"></span> años, hasta el 80 % y con las cuotas por debajo de 1/3 de la nómina. Tus padres ponen solo lo que falte, hasta <span id="esc-padres"></span>. Pulsa una fila para verla abajo.</p>
-    <label class="esc-libre">Porcentaje libre: tú <input id="esc-libre" type="number" min="50" max="100" step="1" inputmode="numeric"> %</label>
+    <label class="esc-libre">Porcentaje libre: tú <input id="esc-libre" type="number" min="50" max="99" step="1" inputmode="numeric"> %</label>
     <div class="esc-wrap"><table class="esc" id="esc"></table></div>
     <p class="esc-nota" id="esc-nota"></p>
   </section>
@@ -625,7 +625,7 @@ table.esc td.best { font-weight: 700; }
       $('h-titularidad').textContent = 'Julia: ' + julPctEsc + ' % · tú mínimo ' + pct(r.titularidadMinima, 1) + ' para reinvertir todo (Julia hasta ' + pct(r.juliaMaxReinvertir, 1) + ')';
     }
     if ($('h-ahorros')) {
-      $('h-ahorros').textContent = 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - r.ahorros) +
+      $('h-ahorros').textContent = (r.ahorrosRecortados ? 'Solo puedes poner ' + eur(r.ahorros) + ': el resto ya se usa para cancelar tu hipoteca. ' : '') + 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - r.ahorros) +
         (r.sobraPrestamo > 0 ? ', más ' + eur(r.sobraPrestamo) + ' que sobran de la hipoteca' : '') +
         (r.faltaEntrada > 0 ? ', menos ' + eur(r.faltaEntrada) + ' que faltan' : '') + '.';
     }
@@ -734,7 +734,7 @@ table.esc td.best { font-weight: 700; }
   /* Tabla de escenarios */
   var ESC = [];
   function renderEscenarios() {
-    var libre = Math.max(50, Math.min(100, P.libre || 70));
+    var libre = Math.max(50, Math.min(99, P.libre || 70));
     ESC = escenarios(P, libre);
     $('esc-tipo').textContent = dec(Number(P.tipo).toFixed(2)) + ' %';
     $('esc-plazo').textContent = P.plazo;
@@ -769,7 +769,7 @@ table.esc td.best { font-weight: 700; }
     syncInputs(); update();
     $('c-cuenta').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  $('esc-libre').addEventListener('input', function () { var v = parseInt($('esc-libre').value, 10); if (v >= 50 && v <= 100) { P.libre = v; update(); } });
+  $('esc-libre').addEventListener('input', function () { var v = parseInt($('esc-libre').value, 10); if (v >= 50 && v <= 99) { P.libre = v; update(); } });
 
   function resumen() {
     var r = last || calcular(P);

@@ -203,5 +203,12 @@ const mueve = calcular(Object.assign({}, B, { comprador: 'solo', cancelarActual:
 ex(mueve.posicionNeta, sc.posicionNeta, 1, 'Amortizar más o menos no cambia la posición neta:');
 const tope2 = calcular(Object.assign({}, B, { padresMax: 200000, comprador: 'solo' }));
 if (!tope2.viable) { ok = false; console.log('FALLA: con 200.000 de tope debería ser viable', tope2.motivos); }
+// Caso del 10/12: pones tus 100.000 a mano y cancelas antes -> no se pueden poner 100.000 en la compra
+const u = calcular(Object.assign({}, B, { comprador: 'solo', cancelarActual: true, ahorrosAuto: false, ahorros: 100000, padresMax: 185000, amortCuadra: false, amortPct: 0 }));
+ex(u.ahorros, 100000 - 56600, 0.5, 'Cancelando, en la compra solo van 43.400:');
+ex(u.padres, sc.padresNecesario, 1, 'Y tus padres ponen lo mismo que en el escenario:');
+ex(u.liquidoTrasCompra, 0, 0.5, 'Sin colchón negativo:');
+const u2 = calcular(Object.assign({}, B, { comprador: 'solo', padresMax: 185000 }));
+if (!u2.viable) { ok = false; console.log('FALLA: con 185.000 sin cancelar debería ser viable', u2.motivos); }
 console.log(ok ? 'TODO OK' : 'HAY FALLOS');
 process.exit(ok ? 0 : 1);

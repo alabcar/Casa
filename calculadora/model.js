@@ -73,7 +73,7 @@ var DEFAULTS = {
   amortPct: 54,
   colchonObjetivo: null,
   repartoHip: 50,
-  libre: 70, /* porcentaje tuyo del escenario libre */
+  libre: 70, /* porcentaje tuyo del escenario libre (50-99) */
   m2: 285,
   mediana: 1394
 };
@@ -120,7 +120,10 @@ function calcular(p0) {
   r.maxHipoteca = bbva ? Math.min(r.maxLTV, r.maxEndeud) : r.maxLTV;
   r.topeHipoteca = bbva && r.maxEndeud < r.maxLTV ? 'endeud' : 'ltv';
   /* Tus ahorros: todo salvo el colchón (y lo que uses para cancelar), o lo que pongas a mano */
-  r.ahorros = (bbva && p.ahorrosAuto !== false) ? Math.max(0, r.ahorrosLibres - (p.colchonMin || 0)) : p.ahorros;
+  /* No se puede poner más de lo que queda tras cancelar (antes se podían poner 100.000 y cancelar con otros 56.600 que no existen) */
+  r.ahorrosPedidos = (bbva && p.ahorrosAuto !== false) ? Math.max(0, r.ahorrosLibres - (p.colchonMin || 0)) : p.ahorros;
+  r.ahorros = bbva ? Math.max(0, Math.min(r.ahorrosPedidos, r.ahorrosLibres)) : r.ahorrosPedidos;
+  r.ahorrosRecortados = r.ahorrosPedidos - r.ahorros > 0.5;
   var sinPadres = r.pagarAhora - r.ahorros - efJulia; /* lo que falta antes de hipoteca y padres */
   var padresAuto = bbva && p.padresAuto !== false;
   var auto = Math.max(0, Math.min(sinPadres - (padresAuto ? 0 : (p.padres || 0)), r.maxHipoteca));
