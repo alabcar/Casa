@@ -376,6 +376,11 @@ table.esc td.best { font-weight: 700; }
       if (f.id === 'amortPct') { P.colchonObjetivo = null; }
       if (f.id === 'colchonObjetivo') { P.amortCuadra = false; }
       if (f.check) { P[f.check] = false; }
+      /* Si pones más ahorros de los que figuran como totales, es que tienes más: se suben los totales */
+      if (f.id === 'ahorros' && P.ahorros > P.ahorrosTotales) {
+        P.ahorrosTotales = P.ahorros;
+        $('a-ahorrosTotales').value = num(P.ahorrosTotales);
+      }
     }
     if (f.check) {
       var cb = div.querySelector('#c-' + f.id);
@@ -625,7 +630,7 @@ table.esc td.best { font-weight: 700; }
       $('h-titularidad').textContent = 'Julia: ' + julPctEsc + ' % · tú mínimo ' + pct(r.titularidadMinima, 1) + ' para reinvertir todo (Julia hasta ' + pct(r.juliaMaxReinvertir, 1) + ')';
     }
     if ($('h-ahorros')) {
-      $('h-ahorros').textContent = (r.ahorrosRecortados ? 'Solo puedes poner ' + eur(r.ahorros) + ': el resto ya se usa para cancelar tu hipoteca. ' : '') + 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - r.ahorros) +
+      $('h-ahorros').textContent = (r.ahorrosRecortados ? 'Solo puedes poner ' + eur(r.ahorros) + (r.cancela ? ': el resto ya se usa para cancelar tu hipoteca. ' : ': son todos tus ahorros (cámbialos en Ajustes). ') : '') + 'De tus ' + eur(P.ahorrosTotales) + (r.cancela ? ', ' + eur(r.usadoCancelar) + ' cancelan tu hipoteca actual y' : '') + ' te quedan ' + eur(r.ahorrosLibres - r.ahorros) +
         (r.sobraPrestamo > 0 ? ', más ' + eur(r.sobraPrestamo) + ' que sobran de la hipoteca' : '') +
         (r.faltaEntrada > 0 ? ', menos ' + eur(r.faltaEntrada) + ' que faltan' : '') + '.';
     }
