@@ -49,7 +49,7 @@ var DEFAULTS = {
   otrosVenta: 4100, /* plusvalía municipal y otros */
   valorAdquisicion: 250000, /* compra del piso con gastos */
   mesesVenta: 12, /* meses desde la escritura hasta cobrar la venta */
-  guardar: 0, /* lo que guardas al vender (reforma, colchón) en vez de amortizar */
+  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras; el resto se amortiza */
   seguroPropio: 0, /* lo que te costaría el seguro de hogar por tu cuenta (€/año) */
   bancos: [
     { nombre: 'BBVA', tipo: 2.7, nomina: 2929, limite: 100 / 3, oferta: 0,
@@ -154,11 +154,13 @@ function calcularBanco(p, c, b) {
   r.endeudPct = b.nomina > 0 ? r.cuotaTotal / b.nomina : 0;
   r.colchonTrasCompra = p.colchon;
 
-  /* Al vender: devuelves a tus padres, pagas el IRPF, guardas lo que quieras y amortizas el resto */
+  /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
-  var amortizable = Math.max(0, cobro - p.guardar);
+  var amortizable = Math.max(0, cobro - (p.obras || 0));
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;
+  /* Si lo que cobras no llega para las obras, la diferencia sale de tu colchón */
+  r.faltaObras = Math.max(0, (p.obras || 0) - Math.max(0, cobro));
 
   /* Seguro: mantenerlo o quitarlo al acabar el mínimo; se elige lo más barato a 30 años */
   var mant = simular(r.hipoteca, b, p, amortizable, false);
@@ -171,7 +173,8 @@ function calcularBanco(p, c, b) {
   r.amortizado = sim.amortizado;
   r.saldoTrasVender = sim.saldoAntes - sim.amortizado;
   r.cuotaTrasVender = sim.cuotaTras;
-  r.efectivoTrasVender = Math.max(0, cobro) - sim.amortizado + p.colchon;
+  r.efectivoTrasVender = Math.max(0, cobro) - Math.min(p.obras || 0, Math.max(0, cobro)) - sim.amortizado + p.colchon - r.faltaObras;
+  r.colchonBajo = r.efectivoTrasVender < p.colchon - 0.5;
   r.costes = HORIZONTES.map(function (h) { return costeHasta(sim, b, h); });
   r.extrasNetos = (b.bienvenida + b.extraAnual) * (1 - RETENCION_AHORRO);
   return r;

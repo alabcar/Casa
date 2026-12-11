@@ -52,6 +52,17 @@ select { text-align: left; max-width: none; }
 .grid .hint { grid-column: 1 / -1; margin: -4px 0 2px; font-size: 0.76rem; color: var(--muted); }
 .chk { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; grid-column: 1 / -1; }
 .chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+.field { padding: 10px 0; border-top: 1px solid var(--line); }
+.field:first-child { border-top: 0; padding-top: 0; }
+.field-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.field-top label { font-weight: 600; font-size: 0.9rem; }
+.field .num { display: flex; align-items: center; gap: 4px; flex: none; }
+.field .num input { width: 112px; }
+.field .num span { color: var(--muted); font-size: 0.85rem; }
+.field .hint { margin: 4px 0 0; font-size: 0.76rem; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; height: 28px; }
+#sliders .chk { padding: 10px 0; border-top: 1px solid var(--line); }
+#sliders select { width: 100%; margin-top: 6px; }
 .note { font-size: 0.78rem; color: var(--muted); margin: 10px 0 0; }
 .tag { display: inline-block; font-size: 0.72rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
 .tag.ok { background: var(--ok-bg); color: var(--ok); }
@@ -67,6 +78,11 @@ select { text-align: left; max-width: none; }
   <section class="card verdict" id="veredicto"></section>
 
   <section class="card">
+    <h2>Lo principal</h2>
+    <div id="sliders"></div>
+  </section>
+
+  <section class="card">
     <h2>Comparación</h2>
     <table id="tabla"></table>
     <p class="note">Coste = intereses + seguro de hogar − bienvenida y remuneración de la cuenta (netas del 19 % de retención). El dinero de tus padres no tiene intereses. Al vender el piso amortizas reduciendo la cuota.</p>
@@ -79,18 +95,8 @@ select { text-align: left; max-width: none; }
   </section>
 
   <section class="card">
-    <h2>Compra</h2>
-    <div class="grid" id="g-compra"></div>
-  </section>
-
-  <section class="card">
-    <h2>Tu dinero</h2>
-    <div class="grid" id="g-dinero"></div>
-  </section>
-
-  <section class="card">
-    <h2>Tu piso</h2>
-    <div class="grid" id="g-piso"></div>
+    <h2>Ajustes</h2>
+    <div class="grid" id="g-ajustes"></div>
   </section>
 
   <section class="card">
@@ -151,7 +157,7 @@ var DEFAULTS = {
   otrosVenta: 4100, /* plusvalía municipal y otros */
   valorAdquisicion: 250000, /* compra del piso con gastos */
   mesesVenta: 12, /* meses desde la escritura hasta cobrar la venta */
-  guardar: 0, /* lo que guardas al vender (reforma, colchón) en vez de amortizar */
+  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras; el resto se amortiza */
   seguroPropio: 0, /* lo que te costaría el seguro de hogar por tu cuenta (€/año) */
   bancos: [
     { nombre: 'BBVA', tipo: 2.7, nomina: 2929, limite: 100 / 3, oferta: 0,
@@ -256,11 +262,13 @@ function calcularBanco(p, c, b) {
   r.endeudPct = b.nomina > 0 ? r.cuotaTotal / b.nomina : 0;
   r.colchonTrasCompra = p.colchon;
 
-  /* Al vender: devuelves a tus padres, pagas el IRPF, guardas lo que quieras y amortizas el resto */
+  /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
-  var amortizable = Math.max(0, cobro - p.guardar);
+  var amortizable = Math.max(0, cobro - (p.obras || 0));
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;
+  /* Si lo que cobras no llega para las obras, la diferencia sale de tu colchón */
+  r.faltaObras = Math.max(0, (p.obras || 0) - Math.max(0, cobro));
 
   /* Seguro: mantenerlo o quitarlo al acabar el mínimo; se elige lo más barato a 30 años */
   var mant = simular(r.hipoteca, b, p, amortizable, false);
@@ -273,7 +281,8 @@ function calcularBanco(p, c, b) {
   r.amortizado = sim.amortizado;
   r.saldoTrasVender = sim.saldoAntes - sim.amortizado;
   r.cuotaTrasVender = sim.cuotaTras;
-  r.efectivoTrasVender = Math.max(0, cobro) - sim.amortizado + p.colchon;
+  r.efectivoTrasVender = Math.max(0, cobro) - Math.min(p.obras || 0, Math.max(0, cobro)) - sim.amortizado + p.colchon - r.faltaObras;
+  r.colchonBajo = r.efectivoTrasVender < p.colchon - 0.5;
   r.costes = HORIZONTES.map(function (h) { return costeHasta(sim, b, h); });
   r.extrasNetos = (b.bienvenida + b.extraAnual) * (1 - RETENCION_AHORRO);
   return r;
@@ -316,61 +325,69 @@ if (typeof module !== 'undefined') {
     return el;
   }
 
-  /* Campos comunes */
-  var GRUPOS = {
-    'g-compra': [
-      ['precio', 'Precio de la casa (€)'],
-      ['tasacion', 'Tasación (€)', 0, 'Con 0 se toma el precio. El 80 % se calcula sobre el menor de los dos.'],
-      ['itp', 'ITP (%)', 1],
-      ['honorariosCompra', 'Inmobiliaria (% + IVA)', 1],
-      ['gastosCompra', 'Notaría, registro y tasación (€)'],
-      ['plazo', 'Plazo (años)']
-    ],
-    'g-dinero': [
-      ['ahorros', 'Tus ahorros (€)'],
-      ['colchon', 'Colchón que no pones (€)'],
-      ['padresMax', 'Máximo que te prestan tus padres (€)'],
-      ['modo', 'Cómo repartir', 'select', null, [['max', 'La mayor hipoteca posible; tus padres, lo que falte'], ['min', 'Tus padres hasta su máximo; la hipoteca, lo justo']]],
-      ['seguroPropio', 'Seguro de hogar por tu cuenta (€/año)', 0, 'Lo que pagarías con una aseguradora más barata y las mismas coberturas. Se paga igual con los dos bancos fuera del seguro obligatorio.']
-    ],
-    'g-piso': [
-      ['cancelar', 'Cancelar la hipoteca del piso antes de comprar', 'check'],
-      ['pendiente', 'Hipoteca pendiente del piso (€)'],
-      ['cuotaActual', 'Cuota del piso (€/mes)'],
-      ['costeCancelar', 'Coste de cancelarla (€)'],
-      ['venta', 'Precio de venta (€)'],
-      ['honorariosVenta', 'Inmobiliaria de la venta (% + IVA)', 1],
-      ['otrosVenta', 'Plusvalía y otros gastos de venta (€)'],
-      ['valorAdquisicion', 'Lo que te costó el piso con gastos (€)'],
-      ['mesesVenta', 'Meses hasta cobrar la venta'],
-      ['guardar', 'Lo que guardas al vender en vez de amortizar (€)', 0, 'Para la reforma o el colchón. El resto se amortiza.']
-    ]
-  };
-  Object.keys(GRUPOS).forEach(function (g) {
-    var box = $(g);
-    GRUPOS[g].forEach(function (f) {
-      var id = f[0], tipo = f[2];
-      if (tipo === 'check') {
-        var l = document.createElement('label'); l.className = 'chk';
-        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!P[id];
-        cb.addEventListener('change', function () { P[id] = cb.checked; update(); });
-        l.appendChild(cb); l.appendChild(document.createTextNode(f[1])); box.appendChild(l);
-        return;
-      }
-      var lab = document.createElement('label'); lab.htmlFor = 'i-' + id; lab.textContent = f[1]; box.appendChild(lab);
-      if (tipo === 'select') {
-        var s = document.createElement('select'); s.id = 'i-' + id;
-        f[4].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; s.appendChild(op); });
-        s.value = P[id];
-        s.addEventListener('change', function () { P[id] = s.value; update(); });
-        box.appendChild(s);
-        lab.style.gridColumn = '1 / -1';
-        s.style.gridColumn = '1 / -1';
-      } else {
-        box.appendChild(input('i-' + id, P[id], tipo === 1, function (v) { P[id] = v; }));
-      }
-      if (f[3]) { var h = document.createElement('p'); h.className = 'hint'; h.textContent = f[3]; box.appendChild(h); }
-    });
+  /* Lo principal: deslizadores con su número */
+  var SLIDERS = [
+    ['precio', 'Precio de la casa', 340000, 460000, 1000],
+    ['ahorros', 'Tus ahorros', 0, 200000, 1000],
+    ['colchon', 'Colchón que quieres tener', 0, 60000, 1000, 'No se pone en la compra y debe seguir ahí después de las obras.'],
+    ['padresMax', 'Máximo que te prestan tus padres', 0, 250000, 5000],
+    ['cancelar', 'Cancelar la hipoteca actual del piso antes de comprar', 'check'],
+    ['modo', 'Cómo repartir', 'select', [['max', 'La mayor hipoteca posible; tus padres, lo que falte'], ['min', 'Tus padres hasta su máximo; la hipoteca, lo justo']]],
+    ['venta', 'Precio de venta del piso', 300000, 500000, 1000],
+    ['mesesVenta', 'Meses hasta cobrar la venta', 1, 24, 1, null, 'meses'],
+    ['obras', 'Obras (después de vender)', 0, 250000, 5000, 'Se pagan con lo que cobras del piso; lo que sobre se amortiza.']
+  ];
+  var sl = $('sliders');
+  SLIDERS.forEach(function (f) {
+    var id = f[0];
+    if (f[2] === 'check') {
+      var l = document.createElement('label'); l.className = 'chk';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!P[id];
+      cb.addEventListener('change', function () { P[id] = cb.checked; update(); });
+      l.appendChild(cb); l.appendChild(document.createTextNode(f[1])); sl.appendChild(l);
+      return;
+    }
+    var div = document.createElement('div'); div.className = 'field';
+    if (f[2] === 'select') {
+      div.innerHTML = '<label for="i-' + id + '" style="font-weight:600;font-size:0.9rem">' + f[1] + '</label>';
+      var s = document.createElement('select'); s.id = 'i-' + id;
+      f[3].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; s.appendChild(op); });
+      s.value = P[id];
+      s.addEventListener('change', function () { P[id] = s.value; update(); });
+      div.appendChild(s); sl.appendChild(div);
+      return;
+    }
+    div.innerHTML = '<div class="field-top"><label for="n-' + id + '">' + f[1] + '</label><div class="num"></div></div>' +
+      '<input type="range" id="r-' + id + '" min="' + f[2] + '" max="' + f[3] + '" step="' + f[4] + '" value="' + P[id] + '" aria-label="' + f[1] + '">' +
+      (f[5] ? '<p class="hint">' + f[5] + '</p>' : '');
+    var r = div.querySelector('input[type="range"]');
+    var n = input('n-' + id, P[id], false, function (v) { P[id] = v; r.value = v; });
+    div.querySelector('.num').appendChild(n);
+    var u = document.createElement('span'); u.textContent = f[6] || '€'; div.querySelector('.num').appendChild(u);
+    r.addEventListener('input', function () { P[id] = parseInt(r.value, 10); n.value = num(P[id]); update(); });
+    sl.appendChild(div);
+  });
+
+  /* Ajustes: lo que se toca poco */
+  var AJUSTES = [
+    ['tasacion', 'Tasación (€)', 0, 'Con 0 se toma el precio. El 80 % se calcula sobre el menor de los dos.'],
+    ['itp', 'ITP (%)', 1],
+    ['honorariosCompra', 'Inmobiliaria de la compra (% + IVA)', 1],
+    ['gastosCompra', 'Notaría, registro y tasación (€)'],
+    ['plazo', 'Plazo (años)'],
+    ['seguroPropio', 'Seguro de hogar por tu cuenta (€/año)', 0, 'Lo que pagarías con una aseguradora más barata y las mismas coberturas.'],
+    ['pendiente', 'Hipoteca pendiente del piso (€)'],
+    ['cuotaActual', 'Cuota del piso (€/mes)'],
+    ['costeCancelar', 'Coste de cancelarla (€)'],
+    ['honorariosVenta', 'Inmobiliaria de la venta (% + IVA)', 1],
+    ['otrosVenta', 'Plusvalía y otros gastos de venta (€)'],
+    ['valorAdquisicion', 'Lo que te costó el piso con gastos (€)']
+  ];
+  var ga = $('g-ajustes');
+  AJUSTES.forEach(function (f) {
+    var lab = document.createElement('label'); lab.htmlFor = 'i-' + f[0]; lab.textContent = f[1]; ga.appendChild(lab);
+    ga.appendChild(input('i-' + f[0], P[f[0]], f[2] === 1, function (v) { P[f[0]] = v; }));
+    if (f[3]) { var h = document.createElement('p'); h.className = 'hint'; h.textContent = f[3]; ga.appendChild(h); }
   });
 
   /* Condiciones de cada banco: una fila por dato, una columna por banco */
@@ -432,7 +449,11 @@ if (typeof module !== 'undefined') {
     h += fila('Hipoteca pendiente', B.map(function (b) { return { n: b.saldoAlVender, t: eur(b.saldoAlVender) }; }));
     h += fila('Amortizas', B.map(function (b) { return { n: b.amortizado, t: eur(b.amortizado) }; }));
     h += fila('Te queda de hipoteca', B.map(function (b) { return { n: b.saldoTrasVender, t: eur(b.saldoTrasVender), s: eur(b.cuotaTrasVender) + '/mes' }; }), { menor: true, umbral: 500 });
-    h += fila('Tu efectivo', B.map(function (b) { return { n: b.efectivoTrasVender, t: eur(b.efectivoTrasVender), bad: b.faltaParaPadres > 0, s: b.faltaParaPadres > 0 ? 'faltan ' + eur(b.faltaParaPadres) + ' para tus padres' : '' }; }), { mayor: true, umbral: 500 });
+    if (P.obras > 0) { h += fila('Pagas de obras', B.map(function (b) { return { n: 0, t: eur(P.obras - b.faltaObras), s: b.faltaObras > 0 ? 'faltan ' + eur(b.faltaObras) : '' }; })); }
+    h += fila('Tu efectivo', B.map(function (b) {
+      var s = b.faltaParaPadres > 0 ? 'faltan ' + eur(b.faltaParaPadres) + ' para tus padres' : (b.colchonBajo ? 'por debajo de tu colchón de ' + eur(P.colchon) : 'incluye tu colchón');
+      return { n: b.efectivoTrasVender, t: eur(b.efectivoTrasVender), bad: b.faltaParaPadres > 0 || b.colchonBajo, s: s };
+    }), { mayor: true, umbral: 500 });
     h += grupo('Coste acumulado', n);
     R.horizontes.forEach(function (m, k) {
       var et = m < 24 ? m + ' meses' : (m / 12) + ' años';
@@ -463,6 +484,7 @@ if (typeof module !== 'undefined') {
       v += '<p>En coste, a 5 años sale más barato <b>' + bar5.nombre + '</b> (' + eur(car5.costes[k5] - bar5.costes[k5]) + ' menos)';
       v += bar30 === bar5 ? ' y también a 30 años (' + eur(car30.costes[k30] - bar30.costes[k30]) + ' menos).</p>' : ', pero a 30 años sale más barato <b>' + bar30.nombre + '</b> (' + eur(car30.costes[k30] - bar30.costes[k30]) + ' menos).</p>';
     }
+    B.forEach(function (b) { if (b.viable && b.colchonBajo) { v += '<p><span class="tag bad">' + b.nombre + '</span> Con lo que cobras del piso no llegas a pagar las obras: tu colchón bajaría a ' + eur(b.efectivoTrasVender) + '.</p>'; } });
     if (c.irpfVenta > 0) { v += '<p>Por la venta del piso pagarías unos ' + eur(c.irpfVenta) + ' de IRPF: no reinviertes todo.</p>'; }
     $('veredicto').innerHTML = v;
 
