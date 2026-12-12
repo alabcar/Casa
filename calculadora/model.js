@@ -75,7 +75,8 @@ function comun(p) {
   r.cuotaPiso = p.cancelar ? 0 : p.cuotaActual;
 
   /* Venta del piso */
-  r.gastosVenta = p.venta * p.honorariosVenta / 100 * iva + p.otrosVenta;
+  r.honorariosVenta = p.venta * p.honorariosVenta / 100 * iva;
+  r.gastosVenta = r.honorariosVenta + p.otrosVenta;
   r.pendienteVenta = p.cancelar ? 0 : p.pendiente;
   r.netoVenta = p.venta - r.gastosVenta - r.pendienteVenta; /* lo que cobras */
   /* Exención por reinversión: se reinvierte lo obtenido menos el préstamo pendiente; compras al 100 % */
@@ -85,6 +86,7 @@ function comun(p) {
   r.exentoPct = r.aReinvertir > 0 ? Math.min(1, r.reinvertido / r.aReinvertir) : 1;
   r.gananciaSujeta = r.ganancia * (1 - r.exentoPct);
   r.irpfVenta = irpfAhorro(r.gananciaSujeta);
+  r.irpfSinExencion = irpfAhorro(r.ganancia);
   return r;
 }
 
@@ -158,6 +160,7 @@ function calcularBanco(p, c, b) {
   /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
   r.libreTrasObras = Math.max(0, cobro - (p.obras || 0)); /* lo que sobra tras devolver a tus padres, el IRPF y las obras */
+  r.obrasPagadas = Math.min(p.obras || 0, Math.max(0, cobro));
   var amortizable = r.libreTrasObras * (p.amortPct === undefined ? 100 : p.amortPct) / 100;
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;

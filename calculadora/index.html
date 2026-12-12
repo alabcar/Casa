@@ -63,6 +63,17 @@ select { text-align: left; max-width: none; }
 input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; height: 28px; }
 #sliders .chk { padding: 10px 0; border-top: 1px solid var(--line); }
 #sliders select { width: 100%; margin-top: 6px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.tabs button { flex: 1; font: inherit; font-weight: 700; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.block-title { margin: 16px 0 4px; font-weight: 800; font-size: 0.95rem; }
+.block-title:first-child { margin-top: 4px; }
+dl.rows { margin: 0; }
+dl.rows div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+dl.rows dt { color: var(--muted); }
+dl.rows dd { margin: 0; text-align: right; white-space: nowrap; }
+dl.rows div.tot dt, dl.rows div.tot dd { color: var(--ink); font-weight: 800; }
+dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
 .note { font-size: 0.78rem; color: var(--muted); margin: 10px 0 0; }
 .tag { display: inline-block; font-size: 0.72rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
 .tag.ok { background: var(--ok-bg); color: var(--ok); }
@@ -100,8 +111,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
   </section>
 
   <section class="card">
-    <h2>Cuenta común</h2>
-    <table id="cuenta"></table>
+    <h2>La cuenta paso a paso</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="detalle"></div>
   </section>
 </div>
 
@@ -183,7 +195,8 @@ function comun(p) {
   r.cuotaPiso = p.cancelar ? 0 : p.cuotaActual;
 
   /* Venta del piso */
-  r.gastosVenta = p.venta * p.honorariosVenta / 100 * iva + p.otrosVenta;
+  r.honorariosVenta = p.venta * p.honorariosVenta / 100 * iva;
+  r.gastosVenta = r.honorariosVenta + p.otrosVenta;
   r.pendienteVenta = p.cancelar ? 0 : p.pendiente;
   r.netoVenta = p.venta - r.gastosVenta - r.pendienteVenta; /* lo que cobras */
   /* Exención por reinversión: se reinvierte lo obtenido menos el préstamo pendiente; compras al 100 % */
@@ -193,6 +206,7 @@ function comun(p) {
   r.exentoPct = r.aReinvertir > 0 ? Math.min(1, r.reinvertido / r.aReinvertir) : 1;
   r.gananciaSujeta = r.ganancia * (1 - r.exentoPct);
   r.irpfVenta = irpfAhorro(r.gananciaSujeta);
+  r.irpfSinExencion = irpfAhorro(r.ganancia);
   return r;
 }
 
@@ -266,6 +280,7 @@ function calcularBanco(p, c, b) {
   /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
   r.libreTrasObras = Math.max(0, cobro - (p.obras || 0)); /* lo que sobra tras devolver a tus padres, el IRPF y las obras */
+  r.obrasPagadas = Math.min(p.obras || 0, Math.max(0, cobro));
   var amortizable = r.libreTrasObras * (p.amortPct === undefined ? 100 : p.amortPct) / 100;
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;
@@ -436,6 +451,8 @@ if (typeof module !== 'undefined') {
   }
   function grupo(t, n) { return '<tr class="grp"><td colspan="' + (n + 1) + '">' + t + '</td></tr>'; }
 
+  var sel = 1;
+  $('tabs').addEventListener('click', function (e) { var t = e.target.closest('button'); if (t) { sel = parseInt(t.getAttribute('data-k'), 10); update(); } });
   function update() {
     var R = calcular(P);
     var c = R.comun, B = R.bancos, n = B.length;
@@ -492,24 +509,61 @@ if (typeof module !== 'undefined') {
     if (c.irpfVenta > 0) { v += '<p>Por la venta del piso pagarías unos ' + eur(c.irpfVenta) + ' de IRPF: no reinviertes todo.</p>'; }
     $('veredicto').innerHTML = v;
 
-    /* Cuenta común */
-    var t = '';
-    t += '<tr><td>Precio</td><td>' + eur(P.precio) + '</td></tr>';
-    t += '<tr><td>ITP</td><td>' + eur(c.itp) + '</td></tr>';
-    t += '<tr><td>Inmobiliaria</td><td>' + eur(c.honorariosCompra) + '</td></tr>';
-    t += '<tr><td>Notaría, registro y tasación</td><td>' + eur(P.gastosCompra) + '</td></tr>';
-    t += '<tr><td><b>Total compra</b></td><td><b>' + eur(c.totalCompra) + '</b></td></tr>';
-    if (c.cancelacion) { t += '<tr><td>Cancelar la hipoteca del piso</td><td>' + eur(c.cancelacion) + '</td></tr>'; }
-    t += '<tr><td><b>A pagar al firmar</b></td><td><b>' + eur(c.necesario) + '</b></td></tr>';
-    t += '<tr><td>Pones de tus ahorros</td><td>' + eur(c.ahorrosPuestos) + '</td></tr>';
-    t += '<tr class="grp"><td colspan="2">Venta del piso</td></tr>';
-    t += '<tr><td>Gastos de venta</td><td>' + eur(c.gastosVenta) + '</td></tr>';
-    if (c.pendienteVenta) { t += '<tr><td>Hipoteca que cancelas al vender</td><td>' + eur(c.pendienteVenta) + '</td></tr>'; }
-    t += '<tr><td>Cobras</td><td>' + eur(c.netoVenta) + '</td></tr>';
-    t += '<tr><td>Ganancia</td><td>' + eur(c.ganancia) + '</td></tr>';
-    t += '<tr><td>Exenta por reinversión</td><td>' + pct(c.exentoPct) + '<span class="s">reinviertes ' + eur(c.reinvertido) + ' de ' + eur(c.aReinvertir) + '</span></td></tr>';
-    t += '<tr><td>IRPF de la venta</td><td>' + eur(c.irpfVenta) + '</td></tr>';
-    $('cuenta').innerHTML = t;
+    /* La cuenta paso a paso, del banco elegido */
+    if (sel >= B.length) { sel = 0; }
+    $('tabs').innerHTML = B.map(function (b, k) { return '<button type="button" data-k="' + k + '" aria-pressed="' + (k === sel) + '">' + b.nombre + '</button>'; }).join('');
+    var b = B[sel], bc = P.bancos[sel];
+    function row(k, v, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
+    function menos(n) { return (Math.round(n) > 0 ? '−' : '') + eur(n); }
+    var nb = 0;
+    function titulo(t) { nb++; return '<p class="block-title">' + nb + '. ' + t + '</p>'; }
+    var D = '';
+    D += titulo('Al comprar') + '<dl class="rows">' +
+      row('Casa', eur(P.precio)) +
+      row('ITP ' + dec(P.itp) + ' %', eur(c.itp)) +
+      row('Inmobiliaria ' + dec(P.honorariosCompra) + ' % + IVA', eur(c.honorariosCompra)) +
+      row('Notaría, registro y tasación', eur(P.gastosCompra)) +
+      row('Total de la compra', eur(c.totalCompra), 'tot') +
+      (c.cancelacion ? row('Cancelar la hipoteca del piso', eur(c.cancelacion)) : '') +
+      row('A pagar al firmar', eur(c.necesario), 'tot') + '</dl>';
+    D += '<p class="block-title">Cómo se paga</p><dl class="rows">' +
+      row('Tus ahorros (menos tu colchón de ' + eur(P.colchon) + ')', eur(c.ahorrosPuestos)) +
+      row('Hipoteca ' + b.nombre + ' (máximo ' + eur(b.maxHipoteca) + ')', eur(b.hipoteca)) +
+      row('Préstamo de tus padres (máximo ' + eur(P.padresMax) + ')', eur(b.padres), b.padresExcede ? 'bad' : '') +
+      row('Total', eur(c.ahorrosPuestos + b.hipoteca + b.padres), 'tot') +
+      row('Cuota ' + dec(bc.tipo) + ' % a ' + P.plazo + ' años', eur(b.cuota) + '/mes') +
+      (c.cuotaPiso ? row('Cuota del piso hasta venderlo', eur(c.cuotaPiso) + '/mes') : '') + '</dl>';
+    D += titulo('Al vender el piso (mes ' + P.mesesVenta + ')') + '<dl class="rows">' +
+      row('Venta', eur(P.venta)) +
+      row(c.pendienteVenta ? 'Hipoteca del piso' : 'Hipoteca del piso (ya cancelada)', menos(c.pendienteVenta)) +
+      row('Inmobiliaria ' + dec(P.honorariosVenta) + ' % + IVA', menos(c.honorariosVenta)) +
+      row('Plusvalía y otros gastos', menos(P.otrosVenta)) +
+      row('Cobras', eur(c.netoVenta), 'tot') +
+      (c.irpfVenta > 0 ? row('IRPF de la venta', menos(c.irpfVenta)) : '') +
+      row('Devuelves a tus padres', menos(b.padres)) +
+      (P.obras > 0 ? row('Obras', menos(b.obrasPagadas)) : '') +
+      (b.faltaObras > 0 ? row('Faltan para las obras (de tu colchón)', eur(b.faltaObras), 'bad') : '') +
+      row('Dinero libre', eur(b.libreTrasObras), 'tot') +
+      row('Amortizas (' + P.amortPct + ' %)', menos(b.amortizado)) +
+      row('Te quedas en efectivo', eur(b.libreTrasObras - b.amortizado)) +
+      row('Hipoteca pendiente al vender', eur(b.saldoAlVender)) +
+      row('Hipoteca después de amortizar', eur(b.saldoTrasVender), 'tot') +
+      row('Cuota nueva', eur(b.cuotaTrasVender) + '/mes') + '</dl>';
+    D += titulo('Tu efectivo') + '<dl class="rows">' +
+      row('Tus ahorros', eur(P.ahorros)) +
+      (c.cancelacion ? row('Pones en la compra (incluida la cancelación)', menos(c.ahorrosPuestos)) : row('Pones en la compra', menos(c.ahorrosPuestos))) +
+      row('Tu colchón tras la compra', eur(P.ahorros - c.ahorrosPuestos), 'tot') +
+      row('Efectivo que te quedas del piso', eur(b.libreTrasObras - b.amortizado)) +
+      (b.faltaObras > 0 ? row('Obras que pagas del colchón', menos(b.faltaObras), 'bad') : '') +
+      row('Tu efectivo final', eur(b.efectivoTrasVender), b.colchonBajo ? 'tot bad' : 'tot') + '</dl>';
+    D += titulo('Hacienda (orientativo)') + '<dl class="rows">' +
+      row('Importe a reinvertir' + (c.pendienteVenta ? ' (venta menos gastos e hipoteca)' : ' (venta menos gastos)'), eur(c.aReinvertir)) +
+      row('Reinviertes (la compra, al 100 %)', eur(c.reinvertido)) +
+      row('Ganancia del piso', eur(c.ganancia)) +
+      row('IRPF si no hubiera exención', eur(c.irpfSinExencion)) +
+      row('Parte sin reinvertir', eur(c.gananciaSujeta)) +
+      row('IRPF a pagar', eur(c.irpfVenta), 'tot') + '</dl>';
+    $('detalle').innerHTML = D;
   }
   update();
 })();
