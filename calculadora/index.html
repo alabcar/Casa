@@ -526,11 +526,27 @@ if (typeof module !== 'undefined') {
       row('Total de la compra', eur(c.totalCompra), 'tot') +
       (c.cancelacion ? row('Cancelar la hipoteca del piso', eur(c.cancelacion)) : '') +
       row('A pagar al firmar', eur(c.necesario), 'tot') + '</dl>';
-    D += '<p class="block-title">Cómo se paga</p><dl class="rows">' +
-      row('Tus ahorros (menos tu colchón de ' + eur(P.colchon) + ')', eur(c.ahorrosPuestos)) +
-      row('Hipoteca ' + b.nombre + ' (máximo ' + eur(b.maxHipoteca) + ')', eur(b.hipoteca)) +
-      row('Préstamo de tus padres (máximo ' + eur(P.padresMax) + ')', eur(b.padres), b.padresExcede ? 'bad' : '') +
-      row('Total', eur(c.ahorrosPuestos + b.hipoteca + b.padres), 'tot') +
+    /* Cómo se paga, en el orden real: primero cancelas la hipoteca del piso y luego firmas la compra */
+    var cancelAhorros = Math.min(c.cancelacion, c.ahorrosPuestos);
+    var cancelPadres = c.cancelacion - cancelAhorros;
+    var ahorrosCasa = c.ahorrosPuestos - cancelAhorros;
+    var padresCasa = b.padres - cancelPadres;
+    var firma = c.totalCompra - b.hipoteca;
+    if (c.cancelacion) {
+      D += '<p class="block-title">Antes de firmar: cancelas la hipoteca del piso</p><dl class="rows">' +
+        row('Hipoteca del piso', eur(c.cancelacion)) +
+        row('De tus ahorros', menos(cancelAhorros)) +
+        (cancelPadres > 0 ? row('De tus padres (no te llegan los ahorros)', menos(cancelPadres), 'bad') : '') +
+        row('Te quedan de ahorros para la casa', eur(ahorrosCasa), 'tot') +
+        (P.colchon > 0 ? row('Más tu colchón, que no tocas', eur(P.colchon)) : '') + '</dl>';
+    }
+    D += '<p class="block-title">El día de la firma</p><dl class="rows">' +
+      row('Total de la compra', eur(c.totalCompra)) +
+      row('Hipoteca ' + b.nombre + ' (máximo ' + eur(b.maxHipoteca) + ')', menos(b.hipoteca)) +
+      row('Necesitas poner tú', eur(firma), 'tot') +
+      row('De tus ahorros', eur(ahorrosCasa)) +
+      row('De tus padres (en total ' + eur(b.padres) + ', máximo ' + eur(P.padresMax) + ')', eur(padresCasa), b.padresExcede ? 'bad' : '') +
+      row(b.padresExcede ? 'No llega: tus padres tendrían que pasar de su máximo' : 'Te llega', eur(ahorrosCasa + padresCasa), b.padresExcede ? 'tot bad' : 'tot') +
       row('Cuota ' + dec(bc.tipo) + ' % a ' + P.plazo + ' años', eur(b.cuota) + '/mes') +
       (c.cuotaPiso ? row('Cuota del piso hasta venderlo', eur(c.cuotaPiso) + '/mes') : '') + '</dl>';
     D += titulo('Al vender el piso (mes ' + P.mesesVenta + ')') + '<dl class="rows">' +
@@ -551,7 +567,8 @@ if (typeof module !== 'undefined') {
       row('Cuota nueva', eur(b.cuotaTrasVender) + '/mes') + '</dl>';
     D += titulo('Tu efectivo') + '<dl class="rows">' +
       row('Tus ahorros', eur(P.ahorros)) +
-      (c.cancelacion ? row('Pones en la compra (incluida la cancelación)', menos(c.ahorrosPuestos)) : row('Pones en la compra', menos(c.ahorrosPuestos))) +
+      (c.cancelacion ? row('Cancelas la hipoteca del piso', menos(cancelAhorros)) : '') +
+      row('Pones en la casa', menos(ahorrosCasa)) +
       row('Tu colchón tras la compra', eur(P.ahorros - c.ahorrosPuestos), 'tot') +
       row('Efectivo que te quedas del piso', eur(b.libreTrasObras - b.amortizado)) +
       (b.faltaObras > 0 ? row('Obras que pagas del colchón', menos(b.faltaObras), 'bad') : '') +
