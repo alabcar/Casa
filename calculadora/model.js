@@ -49,7 +49,8 @@ var DEFAULTS = {
   otrosVenta: 4100, /* plusvalía municipal y otros */
   valorAdquisicion: 250000, /* compra del piso con gastos */
   mesesVenta: 12, /* meses desde la escritura hasta cobrar la venta */
-  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras; el resto se amortiza */
+  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras */
+  amortPct: 100, /* parte de lo que sobra tras las obras que amortizas; el resto se queda en efectivo */
   seguroPropio: 0, /* lo que te costaría el seguro de hogar por tu cuenta (€/año) */
   bancos: [
     { nombre: 'BBVA', tipo: 2.7, nomina: 2929, limite: 100 / 3, oferta: 0,
@@ -156,7 +157,8 @@ function calcularBanco(p, c, b) {
 
   /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
-  var amortizable = Math.max(0, cobro - (p.obras || 0));
+  r.libreTrasObras = Math.max(0, cobro - (p.obras || 0)); /* lo que sobra tras devolver a tus padres, el IRPF y las obras */
+  var amortizable = r.libreTrasObras * (p.amortPct === undefined ? 100 : p.amortPct) / 100;
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;
   /* Si lo que cobras no llega para las obras, la diferencia sale de tu colchón */

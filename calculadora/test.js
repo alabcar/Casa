@@ -51,5 +51,11 @@ const r6 = calcular(p6);
 check('Obras 300.000 con BBVA: falta para las obras', r6.bancos[0].faltaObras, 300000 - (378951 - r6.bancos[0].padres), 5);
 check('Obras 300.000 con BBVA: colchón bajo', r6.bancos[0].colchonBajo ? 1 : 0, 1, 0);
 
+// Amortizando la mitad, el resto queda en efectivo
+const p7 = base(); p7.amortPct = 50;
+const r7 = calcular(p7);
+check('Amortizar 50 %: CaixaBank se queda la mitad en efectivo', r7.bancos[1].efectivoTrasVender, r7.bancos[1].libreTrasObras / 2, 1);
+check('Dinero libre CaixaBank tras vender', r7.bancos[1].libreTrasObras, 378951 - 79519, 5);
+
 console.log(ok ? 'TODO OK' : 'HAY FALLOS');
 if (!ok) { process.exit(1); }

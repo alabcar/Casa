@@ -157,7 +157,8 @@ var DEFAULTS = {
   otrosVenta: 4100, /* plusvalía municipal y otros */
   valorAdquisicion: 250000, /* compra del piso con gastos */
   mesesVenta: 12, /* meses desde la escritura hasta cobrar la venta */
-  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras; el resto se amortiza */
+  obras: 0, /* obras que pagas después de vender el piso, con lo que cobras */
+  amortPct: 100, /* parte de lo que sobra tras las obras que amortizas; el resto se queda en efectivo */
   seguroPropio: 0, /* lo que te costaría el seguro de hogar por tu cuenta (€/año) */
   bancos: [
     { nombre: 'BBVA', tipo: 2.7, nomina: 2929, limite: 100 / 3, oferta: 0,
@@ -264,7 +265,8 @@ function calcularBanco(p, c, b) {
 
   /* Al vender: devuelves a tus padres, pagas el IRPF, pagas las obras y amortizas el resto */
   var cobro = c.netoVenta - c.irpfVenta - r.padres;
-  var amortizable = Math.max(0, cobro - (p.obras || 0));
+  r.libreTrasObras = Math.max(0, cobro - (p.obras || 0)); /* lo que sobra tras devolver a tus padres, el IRPF y las obras */
+  var amortizable = r.libreTrasObras * (p.amortPct === undefined ? 100 : p.amortPct) / 100;
   r.cobroLibre = cobro;
   r.faltaParaPadres = cobro < 0 ? -cobro : 0;
   /* Si lo que cobras no llega para las obras, la diferencia sale de tu colchón */
@@ -335,7 +337,8 @@ if (typeof module !== 'undefined') {
     ['modo', 'Cómo repartir', 'select', [['max', 'La mayor hipoteca posible; tus padres, lo que falte'], ['min', 'Tus padres hasta su máximo; la hipoteca, lo justo']]],
     ['venta', 'Precio de venta del piso', 300000, 500000, 1000],
     ['mesesVenta', 'Meses hasta cobrar la venta', 1, 24, 1, null, 'meses'],
-    ['obras', 'Obras (después de vender)', 0, 250000, 5000, 'Se pagan con lo que cobras del piso; lo que sobre se amortiza.']
+    ['obras', 'Obras (después de vender)', 0, 250000, 5000, 'Se pagan con lo que cobras del piso.'],
+    ['amortPct', 'Parte de lo que sobra que amortizas', 0, 100, 5, 'El resto se queda en tu efectivo.', '%']
   ];
   var sl = $('sliders');
   SLIDERS.forEach(function (f) {
@@ -447,11 +450,12 @@ if (typeof module !== 'undefined') {
     h += fila('Endeudamiento', B.map(function (b) { return { n: b.endeudPct, t: pct(b.endeudPct), s: 'sobre ' + eur(P.bancos[B.indexOf(b)].nomina) }; }));
     h += grupo('Al vender el piso (mes ' + P.mesesVenta + ')', n);
     h += fila('Hipoteca pendiente', B.map(function (b) { return { n: b.saldoAlVender, t: eur(b.saldoAlVender) }; }));
+    h += fila('Dinero libre al vender', B.map(function (b) { return { n: b.libreTrasObras, t: eur(b.libreTrasObras), s: 'tras devolver a tus padres' + (P.obras > 0 ? ' y pagar obras' : '') }; }), { mayor: true, umbral: 500 });
     h += fila('Amortizas', B.map(function (b) { return { n: b.amortizado, t: eur(b.amortizado) }; }));
     h += fila('Te queda de hipoteca', B.map(function (b) { return { n: b.saldoTrasVender, t: eur(b.saldoTrasVender), s: eur(b.cuotaTrasVender) + '/mes' }; }), { menor: true, umbral: 500 });
     if (P.obras > 0) { h += fila('Pagas de obras', B.map(function (b) { return { n: 0, t: eur(P.obras - b.faltaObras), s: b.faltaObras > 0 ? 'faltan ' + eur(b.faltaObras) : '' }; })); }
     h += fila('Tu efectivo', B.map(function (b) {
-      var s = b.faltaParaPadres > 0 ? 'faltan ' + eur(b.faltaParaPadres) + ' para tus padres' : (b.colchonBajo ? 'por debajo de tu colchón de ' + eur(P.colchon) : 'incluye tu colchón');
+      var s = b.faltaParaPadres > 0 ? 'faltan ' + eur(b.faltaParaPadres) + ' para tus padres' : (b.colchonBajo ? 'por debajo de tu colchón de ' + eur(P.colchon) : (P.colchon > 0 ? 'incluye tu colchón de ' + eur(P.colchon) : ''));
       return { n: b.efectivoTrasVender, t: eur(b.efectivoTrasVender), bad: b.faltaParaPadres > 0 || b.colchonBajo, s: s };
     }), { mayor: true, umbral: 500 });
     h += grupo('Coste acumulado', n);
