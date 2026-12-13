@@ -117,10 +117,9 @@ dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
     <h2>La cuenta paso a paso</h2>
     <div class="tabs" id="tabs"></div>
     <div class="copy">
-      <button type="button" id="c-compra">Copiar resumen de la compra</button>
-      <button type="button" id="c-venta">Copiar resumen de la venta</button>
+      <button type="button" id="c-resumen">Copiar resumen de compra y venta</button>
     </div>
-    <p class="note" style="margin:0 0 4px">Copian un texto con formato de WhatsApp para el banco elegido arriba.</p>
+    <p class="note" style="margin:0 0 4px">Copia un texto con formato de WhatsApp para el banco elegido arriba.</p>
     <div id="detalle"></div>
   </section>
 </div>
@@ -466,8 +465,7 @@ dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
       navigator.clipboard.writeText(texto).then(function () { hecho(true); }, respaldo);
     } else { respaldo(); }
   }
-  $('c-compra').addEventListener('click', function () { copiar(TXT.compra, this); });
-  $('c-venta').addEventListener('click', function () { copiar(TXT.venta, this); });
+  $('c-resumen').addEventListener('click', function () { copiar(TXT.compra + '\n\n' + TXT.venta, this); });
   update();
 })();
 </script>
