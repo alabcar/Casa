@@ -50,7 +50,7 @@ var DEFAULTS = {
   valorAdquisicion: 250000, /* compra del piso con gastos */
   mesesVenta: 12, /* meses desde la escritura hasta cobrar la venta */
   obras: 0, /* obras que pagas después de vender el piso, con lo que cobras */
-  amortPct: 100, /* parte de lo que sobra tras las obras que amortizas; el resto se queda en efectivo */
+  amortPct: 0, /* parte de lo que sobra tras las obras que amortizas; el resto se queda en efectivo (por defecto no se amortiza) */
   seguroPropio: 0, /* lo que te costaría el seguro de hogar por tu cuenta (€/año) */
   bancos: [
     { nombre: 'BBVA', tipo: 2.7, nomina: 2929, limite: 100 / 3, oferta: 0,

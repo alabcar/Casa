@@ -66,6 +66,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
 .tabs button { flex: 1; font: inherit; font-weight: 700; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
 .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.copy { display: flex; gap: 6px; margin-bottom: 8px; }
+.copy button { flex: 1; font: inherit; font-weight: 700; font-size: 0.85rem; padding: 9px 6px; border-radius: 8px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); cursor: pointer; }
+.copy button:active { background: var(--accent); color: var(--card); }
 .block-title { margin: 16px 0 4px; font-weight: 800; font-size: 0.95rem; }
 .block-title:first-child { margin-top: 4px; }
 dl.rows { margin: 0; }
@@ -96,7 +99,7 @@ dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
   <section class="card">
     <h2>Comparación</h2>
     <table id="tabla"></table>
-    <p class="note">Coste = intereses + seguro de hogar − bienvenida y remuneración de la cuenta (netas del 19 % de retención). El dinero de tus padres no tiene intereses. Al vender el piso amortizas reduciendo la cuota.</p>
+    <p class="note">Coste = intereses + seguro de hogar − bienvenida y remuneración de la cuenta (netas del 19 % de retención). El dinero de tus padres no tiene intereses. Lo que amortices al vender el piso reduce la cuota (por defecto no se amortiza nada).</p>
   </section>
 
   <section class="card">
@@ -113,6 +116,11 @@ dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
   <section class="card">
     <h2>La cuenta paso a paso</h2>
     <div class="tabs" id="tabs"></div>
+    <div class="copy">
+      <button type="button" id="c-compra">Copiar resumen de la compra</button>
+      <button type="button" id="c-venta">Copiar resumen de la venta</button>
+    </div>
+    <p class="note" style="margin:0 0 4px">Copian un texto con formato de WhatsApp para el banco elegido arriba.</p>
     <div id="detalle"></div>
   </section>
 </div>
@@ -385,7 +393,81 @@ dl.rows div.bad dd { color: var(--bad); font-weight: 800; }
       row('Parte sin reinvertir', eur(c.gananciaSujeta)) +
       row('IRPF a pagar', eur(c.irpfVenta), 'tot') + '</dl>';
     $('detalle').innerHTML = D;
+
+    /* Textos para copiar, con formato de WhatsApp: *negrita* */
+    var L = [];
+    L.push('*Compra de la casa de Foios · hipoteca ' + b.nombre + '*', '', '*Coste*');
+    L.push('• Casa: ' + eur(P.precio));
+    L.push('• ITP ' + dec(P.itp) + ' %: ' + eur(c.itp));
+    L.push('• Inmobiliaria ' + dec(P.honorariosCompra) + ' % + IVA: ' + eur(c.honorariosCompra));
+    L.push('• Notaría, registro y tasación: ' + eur(P.gastosCompra));
+    L.push('• *Total de la compra: ' + eur(c.totalCompra) + '*', '');
+    if (c.cancelacion) {
+      L.push('*Antes de firmar*');
+      L.push('• Cancelación de la hipoteca del piso: ' + eur(c.cancelacion) + (cancelPadres > 0 ? ' (' + eur(cancelAhorros) + ' de ahorros y ' + eur(cancelPadres) + ' de los padres)' : ' (con ahorros)'));
+      L.push('• Ahorros que quedan para la casa: ' + eur(ahorrosCasa), '');
+    }
+    L.push('*Cómo se paga la casa*');
+    L.push('• Hipoteca ' + b.nombre + ': ' + eur(b.hipoteca));
+    L.push('• Ahorros: ' + eur(ahorrosCasa));
+    L.push('• Préstamo de los padres, sin intereses: ' + eur(padresCasa));
+    L.push('• *A poner el día de la firma: ' + eur(firma) + '*');
+    if (b.padres > 0) { L.push('_Préstamo total de los padres: ' + eur(b.padres) + ', que se devuelve al vender el piso._'); }
+    if (P.colchon > 0) { L.push('_Colchón que se mantiene: ' + eur(P.colchon) + '._'); }
+    if (b.padresExcede) { L.push('⚠️ Los padres tendrían que prestar más de su máximo (' + eur(P.padresMax) + ').'); }
+    L.push('', '*Hipoteca y cuota*');
+    L.push('• ' + dec(bc.tipo) + ' % a ' + P.plazo + ' años: *' + eur(b.cuota) + '/mes*');
+    if (c.cuotaPiso) { L.push('• Más ' + eur(c.cuotaPiso) + '/mes del piso hasta venderlo: ' + eur(b.cuotaTotal) + '/mes en total'); }
+    L.push('• Endeudamiento: ' + pct(b.endeudPct) + ' de ' + eur(bc.nomina) + '/mes');
+    if (bc.añosVinc > 0) { L.push('• Seguro de hogar vinculado ' + bc.añosVinc + ' años (bonificación del ' + dec(bc.bonifSeguro) + ' %)'); }
+    var TC = L.join('\n');
+
+    L = [];
+    L.push('*Venta del piso de Buen Orden · mes ' + P.mesesVenta + '*', '');
+    L.push('• Venta: ' + eur(P.venta));
+    L.push(c.pendienteVenta ? '• Hipoteca del piso: ' + menos(c.pendienteVenta) : '• Hipoteca del piso: ya cancelada');
+    L.push('• Inmobiliaria ' + dec(P.honorariosVenta) + ' % + IVA: ' + menos(c.honorariosVenta));
+    L.push('• Plusvalía y otros gastos: ' + menos(P.otrosVenta));
+    L.push('• *Cobro neto: ' + eur(c.netoVenta) + '*', '');
+    if (c.irpfVenta > 0) { L.push('• IRPF de la venta: ' + menos(c.irpfVenta)); }
+    L.push('• Devolución a los padres: ' + menos(b.padres));
+    if (P.obras > 0) { L.push('• Obras: ' + menos(b.obrasPagadas)); }
+    if (b.faltaObras > 0) { L.push('⚠️ Faltan ' + eur(b.faltaObras) + ' para las obras (saldrían del colchón).'); }
+    L.push('• *Dinero libre: ' + eur(b.libreTrasObras) + '*', '');
+    if (b.amortizado > 0) {
+      L.push('• Amortización (' + P.amortPct + ' %): ' + menos(b.amortizado));
+      L.push('• Hipoteca tras amortizar: ' + eur(b.saldoTrasVender) + ' (de ' + eur(b.saldoAlVender) + '), cuota *' + eur(b.cuotaTrasVender) + '/mes*');
+    } else {
+      L.push('• Sin amortizar la hipoteca: ' + eur(b.saldoAlVender) + ' pendientes, cuota *' + eur(b.cuotaTrasVender) + '/mes*');
+    }
+    L.push('• *Efectivo final: ' + eur(b.efectivoTrasVender) + '*' + (P.colchon > 0 ? ' (incluye el colchón de ' + eur(P.colchon) + ')' : ''), '');
+    L.push(c.irpfVenta > 0 ? '_Hacienda (orientativo): IRPF de ' + eur(c.irpfVenta) + ' por no reinvertir todo._' : '_Hacienda (orientativo): sin IRPF, con exención por reinversión en vivienda habitual._');
+    TXT.compra = TC; TXT.venta = L.join('\n');
   }
+
+  /* Copiar al portapapeles, con respaldo para navegadores sin la API moderna */
+  var TXT = { compra: '', venta: '' };
+  function copiar(texto, btn) {
+    var etiqueta = btn.getAttribute('data-t') || btn.textContent;
+    btn.setAttribute('data-t', etiqueta);
+    function hecho(ok) {
+      btn.textContent = ok ? '¡Copiado!' : 'No se pudo copiar';
+      setTimeout(function () { btn.textContent = etiqueta; }, 1600);
+    }
+    function respaldo() {
+      var ta = document.createElement('textarea');
+      ta.value = texto; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta); hecho(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(texto).then(function () { hecho(true); }, respaldo);
+    } else { respaldo(); }
+  }
+  $('c-compra').addEventListener('click', function () { copiar(TXT.compra, this); });
+  $('c-venta').addEventListener('click', function () { copiar(TXT.venta, this); });
   update();
 })();
 </script>

@@ -42,10 +42,19 @@ check('Seguro caro: se quita al año 4', r4.bancos[1].quitarSeguro ? 1 : 0, 1, 0
 check('Sin cancelar: sigue exento', r2.comun.irpfVenta, 0);
 
 // Obras después de vender: se pagan con la venta y se amortiza menos
-const p5 = base(); p5.obras = 150000;
+const p5 = base(); p5.obras = 150000; p5.amortPct = 100;
 const r5 = calcular(p5);
-check('Obras 150.000: CaixaBank amortiza 150.000 menos', r5.bancos[1].amortizado, caixa.amortizado - 150000, 1);
+const p5b = base(); p5b.amortPct = 100;
+const caixa100 = calcular(p5b).bancos[1];
+check('Obras 150.000: CaixaBank amortiza 150.000 menos', r5.bancos[1].amortizado, caixa100.amortizado - 150000, 1);
 check('Obras 150.000: el colchón no se toca', r5.bancos[1].efectivoTrasVender, 0, 1);
+
+// Por defecto: ni obras ni amortización; todo lo que sobra queda en efectivo
+check('Por defecto: obras 0', DEFAULTS.obras, 0, 0);
+check('Por defecto: amortización 0 %', DEFAULTS.amortPct, 0, 0);
+check('Por defecto: CaixaBank no amortiza', caixa.amortizado, 0, 0);
+check('Por defecto: CaixaBank se queda todo en efectivo', caixa.efectivoTrasVender, caixa.libreTrasObras, 1);
+check('Por defecto: BBVA no amortiza', bbva.amortizado, 0, 0);
 const p6 = base(); p6.obras = 300000; p6.colchon = 20000; p6.ahorros = 120000;
 const r6 = calcular(p6);
 check('Obras 300.000 con BBVA: falta para las obras', r6.bancos[0].faltaObras, 300000 - (378951 - r6.bancos[0].padres), 5);
