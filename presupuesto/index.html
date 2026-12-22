@@ -98,10 +98,11 @@ const SRC={
 /* [id, fase ('1','2','o'), descripción, cantidad, unidad, precio, fuentes, nota, iva especial] — unidad '%PEM' = porcentaje sobre la obra de la fase 1 */
 const ROWS=[
  ["g","Obra del salón ampliado"],
- ["demol","1","Demolición del tabique y retirada de la cristalera actual, con desescombro",15.3,"m²",30,[1],"CYPE da 8,75 €/m² solo por demoler; añado carga, contenedor y retirada de carpintería."],
- ["cerr","1","Cerramiento acristalado al patio: puerta de dos hojas y dos fijos, vidrio bajo emisivo, aluminio con rotura de puente térmico o madera",15.2,"m²",450,[2,3],"Valor alto del rango por ser de suelo a techo, con puerta y vidrio bajo emisivo."],
+ ["demol","1","Demolición del tabique (sin el pilar) y retirada de la puerta vidriera y la puerta pequeña, con desescombro",15.3,"m²",30,[1],"CYPE da 8,75 €/m² solo por demoler; añado carga, contenedor y retirada de carpintería."],
+ ["cerr","1","Cerramiento acristalado al patio: puerta de dos hojas y paños fijos, vidrio bajo emisivo, aluminio con rotura de puente térmico o madera",15.2,"m²",450,[2,3],"Valor alto del rango por ser de suelo a techo, con puerta y vidrio bajo emisivo."],
  ["losa","1","Losa que cierra el hueco de la terraza, impermeabilizada y acabada (≈6,4 m²)",6.4,"m²",260,[4,5],"Losa más impermeabilización, pavimento de terraza y techo del salón."],
- ["viga","1","Jácena sobre el cerramiento y apeos provisionales",1,"global",1800,[4],"Estimación propia a partir de CYPE; la define el cálculo estructural."],
+ ["viga2","1","Vigas sobre el cerramiento y sobre la línea del tabique, con el pilar actual como apoyo, y apeos provisionales",1,"global",3000,[4],"Estimación propia, muy aproximada; la define el cálculo estructural."],
+ ["porton","1","Portón de la calle: quitarlo, cerrar parte del hueco, ventana para el comedor y puerta de paso al patio",1,"global",2200,[],"Estimación propia."],
  ["suelo1","1","Retirada del suelo actual y nivelado del salón (≈32 m²)",32,"m²",12,[7],""],
  ["solera","1","Solera nueva en la franja del patio: excavación, encachado, lámina, aislamiento y hormigón (≈13 m²)",13,"m²",65,[6],""],
  ["porc","1","Suelo porcelánico efecto madera colocado, con rodapié (≈32 m²)",32,"m²",40,[7],""],
@@ -133,6 +134,8 @@ const ROWS=[
  ["banoc","2","Baño de la cambra completo (≈4,5 m²): ducha de obra, inodoro suspendido y mueble, sobre el baño de abajo",1,"ud",6000,[9,10],"Algo menos que el de abajo por ser más pequeño."],
  ["g","Opcionales (no se suman al total)"],
  ["iny","o","Inyecciones contra la humedad por capilaridad, solo si la medición la confirma (≈30 m²)",30,"m²",100,[25],""],
+ ["estudio","o","Estudio insonorizado: segunda piel en paredes y techo, tarima flotante, puerta acústica y doble ventana (≈9 m²)",1,"global",6000,[],"Estimación propia; depende del aislamiento que pida la batería acústica."],
+ ["pergola","o","Terraza: pérgola de madera con cañizo, celosía y jardineras",1,"global",4000,[],"Estimación propia; antes hay que comprobar el forjado."],
  ["terr","o","Impermeabilización de la terraza (≈60 m²)",60,"m²",25,[30],"Sin cambiar el pavimento; con solado nuevo sube bastante."]
 ];
 const KEY="casa-foios-presupuesto-v3";
