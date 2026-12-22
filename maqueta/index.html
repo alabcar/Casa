@@ -203,10 +203,10 @@ const ALTS={
   salon: {salon:1, com:1, n:"Ampliación del salón", d:"El salón crece hacia el patio hasta unos 32 m². El pilar se queda y ordena el espacio: estar a un lado, comedor al otro. La puerta al patio queda en línea con la entrada de la casa y el portón se parte en ventana y puerta. Baño y escalera como ahora."},
   be:    {be:1, n:"Baño y escalera", d:"El baño gana la zona del piano bajo la escalera (de 5,16 a unos 8 m²): zona húmeda donde está ahora y zona seca nueva sin tuberías, con frente de madera y vidrio y puerta corredera. La escalera se rehace a 1,05 m de ancho con peldaños compensados."},
   todo:  {salon:1, com:1, be:1, usos:1, terr:1, n:"Reforma completa", d:"Salón ampliado con el pilar a la vista, baño y escalera, consulta junto a la entrada, estudio insonorizado en el dormitorio de suelo rojo y terraza con pérgola y celosía hacia el bloque de enfrente."},
-  ele:   {ele:1, com:1, be:1, usos:1, terr:1, n:"Ampliación en L (patio entero)", d:"El salón crece solo por la parte ya techada del porche, hasta unos 28 m² en L. El patio abierto se queda entero, la cocina conserva su ventana, el pilar queda en la esquina y el hueco del portón pasa a ser el ventanal del comedor. Baño, escalera, consulta, estudio y terraza, como en la reforma completa."},
+  ele:   {ele:1, com:1, be:1, usos:1, terr:1, n:"Ampliación en L (patio entero)", d:"Propuesta recomendada. El salón crece solo por la parte ya techada del porche, hasta unos 28 m² en L. El patio abierto se queda entero, la cocina conserva su ventana, el pilar queda en la esquina y el hueco del portón pasa a ser el ventanal del comedor. Baño, escalera, consulta, estudio y terraza, como en la reforma completa."},
   cocina:{salon:1, com:1, cocina:1, n:"Alternativa: baño hacia la cocina", d:"El baño crece hacia la cocina (unos 7,5 m²) y la cocina se abre al salón ampliado con una península. Hay que abrir el muro cocina–salón con una viga. La escalera y el rincón del piano quedan como ahora."}
 };
-const state = { alt:"todo", shadows:true, nav:"vista", frontOpen:false, floor:"madera", frame:"madera", roof:true, furn:true, hl:false, clay:false, view:"aerea", doorOpen:false, labels:true, upper:true, teja:true, env:true, block:false, sea:"verano", hour:"10", cambra:"diafana", ghost:true };
+const state = { alt:"ele", shadows:true, nav:"vista", frontOpen:false, floor:"madera", frame:"madera", roof:true, furn:true, hl:false, clay:false, view:"aerea", doorOpen:false, labels:true, upper:true, teja:true, env:true, block:false, sea:"verano", hour:"10", cambra:"diafana", ghost:true };
 const wxFull = z => z>=0 ? TL*(1-z/Z_S) : TL+(0.81-TL)*(z/-2.65);   // eje del muro oblicuo central
 const xL = z => -7.87-0.1166*(z+1.85);                                 // eje de la fachada principal (oeste)
 const AF = () => ALTS[state.alt];                                       // obras activas en la alternativa elegida
@@ -2180,7 +2180,7 @@ const VIEWS={
 };
 function setView(name){
   let v=VIEWS[name]; state.view=name;
-  if(v.need&&!ALTS[state.alt][v.need]){ state.alt="todo"; sync(); refreshPts(); rebuild(); }
+  if(v.need&&!ALTS[state.alt][v.need]){ state.alt=ALTS.ele[v.need]?"ele":"todo"; sync(); refreshPts(); rebuild(); }
   if(v.alt&&v.alt[state.alt]) v=Object.assign({},v,v.alt[state.alt]);
   if(typeof v.eye==="function") v=Object.assign({},v,{eye:v.eye()});
   if(state.nav!=="vista"){ state.nav="vista"; anim=null; if(typeof navUI==="function") navUI(); }
